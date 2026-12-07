@@ -209,7 +209,8 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
   <div id="tab-res" role="tabpanel" hidden>
     <div class="card">
       <div class="row"><label for="resAct" style="margin:0">Actividad</label><select id="resAct" style="max-width:420px"></select><button id="resLoad" class="pri">Cargar resultados</button><button id="resLive">🟢 En vivo</button></div>
-      <div class="row" style="margin-top:10px"><button id="resXlsx">📊 Exportar a Excel</button><button id="resCsv">Exportar CSV</button><button id="resPrintCourse">🖨️ Informe del curso</button><button id="resPrintAll">🗂️ Informes individuales</button></div>
+      <div class="row" style="margin-top:10px"><button id="resXlsx">📊 Exportar a Excel</button><button id="resCsv">Exportar CSV</button><button id="resPrintCourse">🖨️ Informe del curso</button><button id="resPrintAll">🗂️ Informes individuales</button><button id="resErrors" class="pri">🔎 Errores frecuentes (IA)</button></div>
+      <div id="resAnalysis"></div>
       <p class="muted" id="resMsg"></p>
       <div id="resChart"></div>
       <div id="resTable"></div>
@@ -221,6 +222,7 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
       <h2>Seguimiento por estudiante</h2>
       <p class="muted">Vea la trayectoria de cada estudiante en todas las actividades: qué logra y qué le cuesta.</p>
       <div class="row"><select id="segCourse" style="max-width:260px" aria-label="Curso"></select><button class="pri" id="segLoad">Cargar</button></div>
+      <div id="segOA"></div>
       <p class="muted" id="segMsg"></p>
       <div id="segList"></div>
     </div>
@@ -272,6 +274,9 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
       <div style="flex:1;min-width:180px"><label for="aLevel">Curso</label><select id="aLevel"></select></div>
       <div style="flex:1;min-width:180px"><label for="aMode">Modo</label><select id="aMode"><option value="evaluar">Evaluar (con rúbrica)</option><option value="practicar">Practicar y repasar</option><option value="tarea">Tarea para la casa</option></select></div>
     </div>
+    <label for="aOA">Objetivo de Aprendizaje del currículum (OA) <span class="muted">opcional, para el seguimiento por OA</span></label>
+    <div class="row"><input id="aOA" list="oaList" placeholder="Ej.: OA 12 · Ciencias Naturales 5.º básico" style="flex:1;min-width:240px"><button id="oaSuggest" type="button">✨ Sugerir OA</button><a href="https://www.curriculumnacional.cl" target="_blank" rel="noopener" class="muted">Ver en curriculumnacional.cl</a></div>
+    <datalist id="oaList"></datalist>
     <label for="aGoal">Objetivo de aprendizaje o tema</label><textarea id="aGoal" rows="2" placeholder="Ej.: Explicar los cambios de estado del agua y dar ejemplos cotidianos."></textarea>
     <div id="aTareaRow" class="row" hidden><div style="flex:1"><label for="aDue">Fecha de entrega (opcional)</label><input id="aDue" type="date"></div><div style="flex:2"><label for="aTareaType">La tarea es…</label><select id="aTareaType"><option value="practicar">Práctica con el tutor</option><option value="evaluar">Preguntas con rúbrica</option></select></div></div>
     <div class="row" style="align-items:flex-start">
@@ -1009,7 +1014,7 @@ async function runTutor(){
 async function finish(){
   stopTalk();setControls([]);setOptions([]);$('vis').textContent='';
   postProgress('terminó');
-  const result={sessionId:S.sessionId,activityId:S.act.id,title:S.act.title,subject:S.act.subject,level:lvl(S.act.level).name,mode:S.act.mode,kind:S.kind,code:S.code,profile:S.profile==='general'?'':PROFILES[S.profile].name,lang:LANG,stars:S.stars||0,withParent:S.withParent,startedAt:S.startedAt,endedAt:new Date().toISOString(),items:S.items,summary:S.summary||null,transcript:S.kind==='practicar'?S.tutor.slice(0,80):undefined};
+  const result={sessionId:S.sessionId,activityId:S.act.id,title:S.act.title,subject:S.act.subject,level:lvl(S.act.level).name,mode:S.act.mode,oa:S.act.oa||'',kind:S.kind,code:S.code,profile:S.profile==='general'?'':PROFILES[S.profile].name,lang:LANG,stars:S.stars||0,withParent:S.withParent,startedAt:S.startedAt,endedAt:new Date().toISOString(),items:S.items,summary:S.summary||null,transcript:S.kind==='practicar'?S.tutor.slice(0,80):undefined};
   await robi(S.band==='pk'?T('endPk'):T('end'),{m:'happy'});
   const end=$('endcard');end.textContent='';end.hidden=false;$('leftCol').hidden=true;
   end.append(el('div',{style:'font-size:4rem',text:'🎉'}),el('h2',{text:'¡Actividad terminada!'}));
@@ -1057,14 +1062,24 @@ function openEditor(a){ED=a?JSON.parse(JSON.stringify(a)):{id:uid(),title:'',sub
   $('edTitle').textContent=a?'Editar actividad':'Nueva actividad';
   $('aTitle').value=ED.title;$('aSubject').value=ED.subject;$('aLevel').value=ED.level;$('aMode').value=ED.mode;$('aGoal').value=ED.goal;$('aTurns').value=ED.turns||5;$('aVisual').value=ED.visual||'auto';$('aDue').value=ED.due||'';$('aTareaType').value=ED.tareaType||'practicar';
   $('aCodes').value=ED.codesText||codesText(ED.codes);
-  fillCourseSel($('aCourse'),ED.courseId||'');$('aMedia').value=ED.media||'on';courseUI();
+  $('aOA').value=ED.oa||'';fillOAList();fillCourseSel($('aCourse'),ED.courseId||'');$('aMedia').value=ED.media||'on';courseUI();
   modeUI();renderQs();$('edMsg').textContent='';show('editor')}
 function fillCourseSel(s,v){s.textContent='';s.append(el('option',{value:'',text:'Sin curso (escribo códigos abajo)'}));db.courses.forEach(c=>s.append(el('option',{value:c.id,text:c.name+' · '+lvl(c.level).name+' ('+(c.students||[]).length+')'})));s.value=v}
 function courseUI(){const c=db.courses.find(x=>x.id===$('aCourse').value);$('aCodesCard').hidden=!!c;if(c&&!ED.title)$('aLevel').value=c.level}
 $('aCourse').addEventListener('change',courseUI);
+function fillOAList(){const s=new Set();db.acts.forEach(a=>a.oa&&s.add(a.oa));(db.oaUsed||[]).forEach(o=>s.add(o));const d=$('oaList');d.textContent='';[...s].slice(0,80).forEach(o=>d.append(el('option',{value:o})))}
+$('oaSuggest').addEventListener('click',async()=>{readEd();if(!ED.goal&&!ED.title){toast('Escriba primero el título o el objetivo.');return}
+  const b=$('oaSuggest');b.disabled=true;b.textContent='Buscando…';
+  const r=await ai(`[sin-idioma]Eres especialista en el currículum nacional de Chile (Bases Curriculares del Mineduc). Para una actividad de ${ED.subject||'(asignatura no indicada)'} en ${lvl(ED.level).name}, título "${ED.title}", objetivo "${ED.goal}", indica hasta 3 Objetivos de Aprendizaje (OA) oficiales que mejor correspondan, con su número y un resumen breve y fiel. Si no estás seguro del número exacto, dilo en "seguro": false. No inventes.\nResponde JSON: {"oa":[{"codigo":"OA 12","texto":"...","seguro":true}]}`,{src:tSrc()});
+  b.disabled=false;b.textContent='✨ Sugerir OA';
+  const list=r&&Array.isArray(r.oa)?r.oa.slice(0,3):[];if(!list.length){toast('No se pudo sugerir. Revise la conexión con la IA.');return}
+  const box=el('div',{});box.append(el('p',{class:'muted',text:'Propuesta de la IA: verifique el número y el texto en curriculumnacional.cl antes de usarlo.'}));
+  list.forEach(o=>box.append(el('p',{},el('b',{text:o.codigo+(o.seguro===false?' (verificar)':'')+': '}),String(o.texto||''))));
+  const v=await modal({title:'OA sugeridos',body:box,buttons:[...list.map((o,i)=>({label:'Usar '+o.codigo,value:String(i)})),{label:'Cancelar',value:false}]});
+  if(v!==false&&v!=null){const o=list[Number(v)];$('aOA').value=`${o.codigo} · ${ED.subject||''} ${lvl(ED.level).name}: ${o.texto}`.slice(0,220)}});
 function modeUI(){const m=$('aMode').value;$('aTareaRow').hidden=m!=='tarea';const tut=m==='practicar'||(m==='tarea'&&$('aTareaType').value==='practicar');$('aTurnsRow').querySelector('div').hidden=!tut;$('qHelp').textContent=tut?'Opcional: si escribe preguntas, el tutor las usa como base. Si no, las crea a partir del objetivo.':'Cada pregunta tiene un criterio de la rúbrica (lo que se espera que el estudiante diga).'}
 $('aMode').addEventListener('change',modeUI);$('aTareaType').addEventListener('change',modeUI);
-function readEd(){ED.title=$('aTitle').value.trim();ED.subject=$('aSubject').value.trim();ED.level=$('aLevel').value;ED.mode=$('aMode').value;ED.goal=$('aGoal').value.trim();ED.turns=Number($('aTurns').value)||5;ED.visual=$('aVisual').value;ED.due=$('aDue').value;ED.tareaType=$('aTareaType').value;ED.media=$('aMedia').value;ED.courseId=$('aCourse').value;const cu=db.courses.find(x=>x.id===ED.courseId);if(cu){ED.codes=cu.students.map(s=>({...s}));ED.codesText=codesText(ED.codes);ED.course=cu.name}else{ED.codesText=$('aCodes').value;ED.codes=parseCodes(ED.codesText);delete ED.course}ED.teacher=db.t.name||''}
+function readEd(){ED.title=$('aTitle').value.trim();ED.subject=$('aSubject').value.trim();ED.level=$('aLevel').value;ED.mode=$('aMode').value;ED.goal=$('aGoal').value.trim();ED.turns=Number($('aTurns').value)||5;ED.visual=$('aVisual').value;ED.due=$('aDue').value;ED.tareaType=$('aTareaType').value;ED.oa=$('aOA').value.trim();ED.media=$('aMedia').value;ED.courseId=$('aCourse').value;const cu=db.courses.find(x=>x.id===ED.courseId);if(cu){ED.codes=cu.students.map(s=>({...s}));ED.codesText=codesText(ED.codes);ED.course=cu.name}else{ED.codesText=$('aCodes').value;ED.codes=parseCodes(ED.codesText);delete ED.course}ED.teacher=db.t.name||''}
 function renderQs(){const L=$('qList');L.textContent='';
   ED.questions.forEach((q,i)=>{const box=el('div',{class:'qedit'});
     const f=(k,label,ph,rows=1)=>{const t=el(rows>1?'textarea':'input',{'aria-label':label+' '+(i+1),placeholder:ph||'',rows:rows>1?rows:null});t.value=q[k]||'';t.addEventListener('input',()=>{q[k]=t.value});return el('div',{},el('span',{class:'muted',text:label}),t)};
@@ -1118,9 +1133,21 @@ async function share(a){
   const q=el('div',{class:'qr'});try{q.innerHTML=qrSvg(link)}catch(e){q.textContent='El enlace es demasiado largo para un QR.'}
   const inp=el('input',{readonly:true,value:link});
   body.append(el('div',{style:'text-align:center'},q),el('label',{text:'Enlace'}),inp);
-  const r=await modal({title:'Compartir: '+(a.title||''),body,buttons:[{label:'Copiar enlace',value:'copy'},{label:'Imprimir QR',value:'print'},{label:'Cerrar',value:false,pri:true}]});
+  const r=await modal({title:'Compartir: '+(a.title||''),body,buttons:[{label:'Copiar enlace',value:'copy'},{label:'Imprimir QR',value:'print'},{label:'👩‍🏫 Enlace para colegas',value:'colega'},{label:'Cerrar',value:false,pri:true}]});
+  if(r==='colega'){await shareColleague(a);return}
   if(r==='copy'){try{await navigator.clipboard.writeText(link);toast('Enlace copiado.')}catch(e){inp.select();toast('Copie el enlace seleccionado.')}}
   if(r==='print')printNodes([el('div',{style:'text-align:center;padding:30px'},el('h2',{text:a.title}),el('p',{text:`${a.subject||''} · ${lvl(a.level).name}`}),(()=>{const d=el('div',{style:'width:320px;margin:0 auto'});d.innerHTML=qrSvg(link);return d})(),el('p',{text:'Escanea el código para conversar con Robi'}))],'QR '+a.title)}
+
+async function shareColleague(a){const p=pub(a);delete p.codes;delete p.courseId;delete p.course;delete p.s;p.teacher=db.t.name||'';
+  const link=baseUrl()+'#copiar='+await packAct(p);
+  const inp=el('input',{readonly:true,value:link});
+  const r=await modal({title:'Compartir con un colega',body:el('div',{},el('p',{class:'muted',text:'Su colega abre este enlace y recibe una copia de la actividad (preguntas, criterios y apoyos visuales) para adaptarla y usarla con su propia planilla. No incluye códigos de estudiantes ni resultados.'}),inp),buttons:[{label:'Copiar enlace',value:'copy',pri:true},{label:'Cerrar',value:false}]});
+  if(r==='copy'){try{await navigator.clipboard.writeText(link);toast('Enlace para colegas copiado.')}catch(e){inp.select()}}}
+async function importShared(packed){let a;try{a=await unpackAct(packed)}catch(e){toast('El enlace de la actividad está incompleto.');show('home');return}
+  history.replaceState(null,'',location.pathname+location.search);
+  if(db.t.pin&&!(await askPin())){show('home');return}
+  const from=a.teacher?` de ${a.teacher}`:'';const copy={...a,id:uid(),synced:false,codes:[],codesText:'',courseId:'',title:a.title||'Actividad compartida'};delete copy.teacher;
+  show('teacher');openEditor(copy);$('edTitle').textContent='Actividad compartida'+from;toast('Revise la actividad, elija su curso y guárdela.')}
 
 /* ----- resultados ----- */
 let RES=[];
@@ -1135,7 +1162,7 @@ function qStats(){const qs=[];RES.forEach(x=>{const d=x.data||{};(d.items||[]).f
 function resChart(){const box=$('resChart');box.textContent='';const st=qStats();if(!st.some(q=>q.avg!==''))return;
   const v={tipo:'grafico',clase:'barras',max:4,titulo:'Nivel promedio por pregunta (1 a 4)',etiquetas:st.map(q=>'P'+(q.i+1)),valores:st.map(q=>q.avg||0)};
   const w=el('div',{class:'visbox',style:'max-width:720px'});w.innerHTML=svgGrafico(v);box.append(w,el('p',{class:'muted',text:'Las preguntas con promedio más bajo son buenas candidatas para reforzar en clases.'}))}
-async function loadResults(){fillResActs();const id=$('resAct').value;$('resDetail').hidden=true;const T=$('resTable');T.textContent='';$('resChart').textContent='';
+async function loadResults(){fillResActs();const id=$('resAct').value;$('resDetail').hidden=true;const T=$('resTable');T.textContent='';$('resChart').textContent='';$('resAnalysis').textContent='';ANALYSIS=null;
   if(!db.t.url||!db.t.key){$('resMsg').textContent='Conecte su planilla en «Ajustes y guía» para recibir resultados.';return}
   if(inFrame){$('resMsg').textContent='Los resultados se ven desde el sitio publicado de Robi Escuela (no desde la vista previa de Claude).';return}
   $('resMsg').textContent='Cargando…';
@@ -1182,7 +1209,7 @@ function reportNode(x){const d=x.data||{},n=el('div',{class:'rep'});
   n.append(t);if(d.summary)n.append(el('p',{},el('b',{text:'Logros: '}),String(d.summary.logros||''),el('br'),el('b',{text:'Para reforzar: '}),String(d.summary.practicar||'')));
   n.append(el('p',{},el('b',{text:'Retroalimentación: '}),x.comment||'______________________________________________'),el('div',{class:'sign'},el('div',{text:'Firma docente'}),el('div',{text:'Firma apoderado/a'})),el('p',{class:'note',text:'Informe generado con Robi Escuela. Los niveles los asigna el o la docente; la IA no califica.'}));return n}
 function courseNode(){const a=curAct(),st=qStats(),n=el('div',{class:'rep'});
-  n.append(el('h2',{text:'Informe del curso · '+(a.title||'')}),el('div',{class:'meta'},el('div',{text:'Asignatura: '+(a.subject||'—')}),el('div',{text:'Nivel: '+lvl(a.level).name}),el('div',{text:'Sesiones: '+RES.length}),el('div',{text:'Revisadas: '+RES.filter(x=>x.reviewed).length})));
+  n.append(el('h2',{text:'Informe del curso · '+(a.title||'')}),el('div',{class:'meta'},el('div',{text:'Asignatura: '+(a.subject||'—')}),el('div',{text:'Nivel: '+lvl(a.level).name}),el('div',{text:'Sesiones: '+RES.length}),el('div',{text:'Revisadas: '+RES.filter(x=>x.reviewed).length}),a.oa?el('div',{style:'grid-column:1/3',text:'OA: '+a.oa}):''));
   const ch=el('div',{});const vals=st.map(q=>q.avg||0);if(vals.some(Boolean)){ch.innerHTML=svgGrafico({clase:'barras',max:4,titulo:'Nivel promedio por pregunta',etiquetas:st.map(q=>'P'+(q.i+1)),valores:vals});n.append(ch)}
   const t=el('table',{});t.append(el('tr',{},...['N°','Pregunta','Promedio','Logrado','En desarrollo','Inicial','No logrado'].map(h=>el('th',{text:h}))));
   st.forEach(q=>t.append(el('tr',{},el('td',{text:q.i+1}),el('td',{text:q.q}),el('td',{text:q.avg===''?'—':q.avg}),...[4,3,2,1].map(k=>el('td',{text:q.lv.filter(l=>Number(l)===k).length})))));
@@ -1191,7 +1218,20 @@ function courseNode(){const a=curAct(),st=qStats(),n=el('div',{class:'rep'});
   RES.forEach(x=>{const d=x.data||{};t2.append(el('tr',{},el('td',{text:d.code||''}),...st.map(q=>el('td',{text:(d.levels||[])[q.i]||'—'})),el('td',{text:x.score===''||x.score==null?'—':x.score})))});
   const sc=RES.map(x=>x.score).filter(v=>v!==''&&v!=null);const ap=sc.length?Math.round(sc.reduce((p,q)=>p+Number(q),0)/sc.length*10)/10:'';
   t2.append(el('tr',{class:'avg'},el('td',{text:'Promedio'}),...st.map(q=>el('td',{text:q.avg===''?'—':q.avg})),el('td',{text:ap===''?'—':ap+' / '+st.length*4})));
+  if(ANALYSIS)n.append(analysisNode(ANALYSIS,true));
   n.append(t2,el('p',{class:'note',text:'Niveles: 4 Logrado · 3 En desarrollo · 2 Inicial · 1 No logrado. Generado con Robi Escuela.'}));return n}
+let ANALYSIS=null;
+async function analyzeErrors(){if(!needRes())return;const st=qStats();const box=$('resAnalysis');box.textContent='';box.append(el('p',{class:'muted',text:'Analizando las respuestas del curso…'}));$('resErrors').disabled=true;
+  const qs=st.map(q=>{const ans=RES.map(x=>{const it=((x.data||{}).items||[])[q.i];return it?(it.answerEs||it.answer||''):''}).filter(Boolean).map(s=>'- '+String(s).slice(0,240));return`PREGUNTA ${q.i+1}: ${q.q}\nCriterio del docente: ${(((RES[0].data||{}).items||[])[q.i]||{}).c||'(sin criterio)'}\nRespuestas (${ans.length}):\n${ans.join('\n')}`}).join('\n\n').slice(0,14000);
+  const r=await ai(`[sin-idioma]Eres asesor pedagógico. Analiza las respuestas anónimas de un curso a una actividad de ${curAct().subject||''} (${lvl(curAct().level).name}). Para cada pregunta: qué logra la mayoría, y las ideas erróneas o incompletas que se repiten (con cuántos estudiantes aproximadamente). Luego una recomendación concreta para la próxima clase. Sé breve, concreto, sin juicios sobre personas y sin inventar.\n\n${qs}\n\nResponde JSON: {"preguntas":[{"n":1,"logran":"...","errores":[{"idea":"...","cuantos":0}]}],"proxima_clase":"..."}`,{src:tSrc()});
+  $('resErrors').disabled=false;box.textContent='';
+  if(!r||!Array.isArray(r.preguntas)){box.append(el('p',{class:'muted',text:'No se pudo hacer el análisis. Revise la conexión con la IA.'}));return}
+  ANALYSIS=r;box.append(analysisNode(r,false));box.scrollIntoView({behavior:'smooth',block:'start'})}
+function analysisNode(r,print){const c=el('div',print?{}:{class:'card',style:'background:#eef8f5'});c.append(el(print?'h3':'h2',{text:'Errores frecuentes y qué reforzar'}));
+  r.preguntas.forEach(p=>{c.append(el('p',{},el('b',{text:'Pregunta '+p.n+'. '}),'Logran: '+String(p.logran||'—')));const er=(p.errores||[]).filter(e=>e&&e.idea);if(er.length)c.append(el('ul',{},...er.map(e=>el('li',{text:String(e.idea)+(e.cuantos?` (≈${e.cuantos})`:'')}))))});
+  if(r.proxima_clase)c.append(el('p',{},el('b',{text:'Para la próxima clase: '}),String(r.proxima_clase)));
+  c.append(el('p',{class:print?'note':'muted',text:'Análisis de la IA sobre respuestas sin códigos ni nombres. Revíselo con su criterio.'}));return c}
+$('resErrors').addEventListener('click',analyzeErrors);
 $('resPrintCourse').addEventListener('click',()=>{if(needRes())printNodes([courseNode()],'Informe curso '+(curAct().title||''))});
 $('resPrintAll').addEventListener('click',()=>{if(needRes())printNodes(RES.map(reportNode),'Informes '+(curAct().title||''))});
 /* ----- en vivo ----- */
@@ -1216,6 +1256,8 @@ $('segLoad').addEventListener('click',async()=>{const L=$('segList');L.textConte
   try{const r=await sheetGet(db.t.url,{action:'results',key:db.t.key});if(!r.ok)throw 0;ALL=r.rows||[]}catch(e){$('segMsg').textContent='No se pudo leer la planilla.';return}
   const cu=db.courses.find(c=>c.id===$('segCourse').value);const codes=cu?cu.students.map(s=>s.code):[...new Set(ALL.map(x=>(x.data||{}).code).filter(Boolean))].sort();
   $('segMsg').textContent=`${codes.length} estudiantes · ${ALL.length} sesiones en total.`;
+  const OA=$('segOA');OA.textContent='';const byOA={};ALL.filter(x=>codes.includes((x.data||{}).code)).forEach(x=>{const d=x.data||{};const k=d.oa||'';if(!k)return;(byOA[k]=byOA[k]||{n:0,lv:[],acts:new Set()});byOA[k].n++;byOA[k].acts.add(d.title);byOA[k].lv.push(...(d.levels||[]))});
+  const ks=Object.keys(byOA);if(ks.length){const tt=el('table',{class:'t'});tt.append(el('tr',{},...['Objetivo de Aprendizaje','Actividades','Sesiones','Nivel promedio del curso'].map(h=>el('th',{text:h}))));ks.forEach(k=>{const v=byOA[k];tt.append(el('tr',{},el('td',{text:k}),el('td',{text:[...v.acts].join(', ')}),el('td',{text:v.n}),el('td',{text:avg(v.lv)===''?'—':avg(v.lv)})))});OA.append(el('h3',{text:'Avance por OA'}),tt)}
   const t=el('table',{class:'t'});t.append(el('tr',{},...['Código','Actividades','Nivel promedio','Apoyos por pregunta','Última vez',''].map(h=>el('th',{text:h}))));
   codes.forEach(c=>{const m=ALL.filter(x=>(x.data||{}).code===c);const lv=m.flatMap(x=>(x.data||{}).levels||[]);const its=m.flatMap(x=>(x.data||{}).items||[]);const hp=its.length?Math.round(its.reduce((a,i)=>a+(i.hints||0)+(i.reform||0),0)/its.length*10)/10:'—';const last=m.map(x=>new Date(x.date)).sort((a,b)=>b-a)[0];
     t.append(el('tr',{},el('td',{text:c}),el('td',{text:m.length}),el('td',{text:avg(lv)===''?'—':avg(lv)}),el('td',{text:hp}),el('td',{text:last?last.toLocaleDateString('es-CL'):'—'}),el('td',{},el('button',{text:'Ver',disabled:!m.length,onclick:()=>segDetail(c)}))))});L.append(t)});
@@ -1226,7 +1268,7 @@ function segDetail(code){const box=$('segDetail');box.hidden=false;box.textConte
   if(pts.length){const w=el('div',{class:'visbox',style:'max-width:720px'});w.innerHTML=svgGrafico({clase:pts.length>1?'lineas':'barras',max:4,titulo:'Nivel promedio por actividad (1 a 4)',etiquetas:pts.map(p=>p.t.slice(0,18)),valores:pts.map(p=>p.v)});box.append(w)}
   else box.append(el('p',{class:'muted',text:'Aún no hay niveles asignados: revise las sesiones en «Resultados» para ver el gráfico.'}));
   const t=el('table',{class:'t'});t.append(el('tr',{},...['Fecha','Actividad','Modo','Preguntas','Nivel promedio','Comentario'].map(h=>el('th',{text:h}))));
-  m.forEach(x=>{const d=x.data||{};t.append(el('tr',{},el('td',{text:new Date(x.date).toLocaleDateString('es-CL')}),el('td',{text:d.title||''}),el('td',{text:MODE_N[d.mode]||d.mode||''}),el('td',{text:(d.items||[]).length}),el('td',{text:avg(d.levels||[])===''?'—':avg(d.levels||[])}),el('td',{text:x.comment||''})))});box.append(t);
+  m.forEach(x=>{const d=x.data||{};t.append(el('tr',{},el('td',{text:new Date(x.date).toLocaleDateString('es-CL')}),el('td',{},el('div',{text:d.title||''}),d.oa?el('div',{class:'muted',text:d.oa}):''),el('td',{text:MODE_N[d.mode]||d.mode||''}),el('td',{text:(d.items||[]).length}),el('td',{text:avg(d.levels||[])===''?'—':avg(d.levels||[])}),el('td',{text:x.comment||''})))});box.append(t);
   const out=el('div',{style:'margin-top:10px'});
   const b=el('button',{class:'pri',text:'✨ Resumen con IA (sin datos personales)',onclick:async()=>{b.disabled=true;out.textContent='Analizando…';
     const txt=m.map(x=>{const d=x.data||{};return`Actividad "${d.title}" (${d.subject||''}): `+(d.items||[]).map((it,k)=>`P: ${it.q} | R: ${it.answerEs||it.answer||'—'} | nivel docente: ${(d.levels||[])[k]||'sin nivel'}`).join(' ; ')}).join('\n').slice(0,9000);
@@ -1330,6 +1372,7 @@ async function route(){
   const h=new URLSearchParams(location.hash.slice(1));
   const withParent=h.get('ap')==='1';
   const onEnd=withParent?openParent:null;
+  if(h.get('copiar')){await importShared(h.get('copiar'));return}
   if(h.get('c')&&h.get('k')){const url=scriptUrl(h.get('c'));history.replaceState(null,'',location.pathname+location.search);db.p.src='school';db.p.school=url;save();
     try{const r=await sheetGet(url,{action:'course',id:h.get('k')});if(r.ok){db.p.course={id:r.course.id,name:r.course.name,topics:r.course.topics||[]};if(!db.p.kids.length)P_NEW=true;save();toast('Conectado con '+r.course.name)}}catch(e){toast('No se pudieron traer los temas del curso; puede practicar igual.')}
     if(!db.p.kids.length)P_NEW=true;openParent();return}

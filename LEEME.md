@@ -26,6 +26,9 @@ La interfaz cambia según la edad:
 - **Idiomas:** criollo haitiano, francés, inglés y portugués. Usted ve las respuestas traducidas al español.
 - **Motivación para los más pequeños:** estrellas y un álbum de stickers, sin rankings ni comparaciones entre estudiantes.
 - **Apoderados:** varios hijos o hijas en el mismo dispositivo, y un enlace del curso con los temas que usted sugiere.
+- **Errores frecuentes (IA):** en Resultados, la IA agrupa las respuestas del curso (sin códigos ni nombres), muestra las ideas erróneas que se repiten y sugiere qué reforzar en la próxima clase. El análisis se incluye en el informe del curso.
+- **Objetivos de Aprendizaje (OA):** cada actividad puede llevar su OA; «✨ Sugerir OA» propone OA del currículum nacional (verifíquelos en curriculumnacional.cl). Seguimiento muestra el avance del curso por OA.
+- **Compartir con colegas:** en Compartir, «Enlace para colegas» entrega una copia de la actividad (sin estudiantes ni resultados) que el colega adapta y guarda en su propia planilla.
 
 > **Si ya tenía la versión 1:** copie el código nuevo (Ajustes y guía → Copiar el código), péguelo en Apps Script reemplazando el anterior, conserve sus claves y vaya a **Implementar → Gestionar implementaciones → Editar → Versión: Nueva versión**. Google le pedirá un permiso nuevo para Drive: sirve para guardar los dibujos y fotos de los estudiantes.
 
