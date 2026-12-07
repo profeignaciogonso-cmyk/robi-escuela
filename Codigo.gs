@@ -30,7 +30,11 @@ const MODELO_TEXTO  = 'gemini-flash-lite-latest';
 const MODELO_IMAGEN = 'gemini-3.1-flash-image';
 const MODELO_VOZ    = 'gemini-2.5-flash-preview-tts'; // voz natural para criollo haitiano
 const PERMITIR_IMAGENES = true;
-const MAX_IA_POR_10_MIN = 300; // límite de seguridad para que nadie abuse de su clave
+const MAX_IA_POR_10_MIN = 600; // límite de seguridad para que nadie abuse de su clave
+
+// Ingreso con correo (modo central): los profesores entran con su correo y un código,
+// y este script les crea su propia planilla en su Drive, compartida con ellos.
+const DOMINIOS_PERMITIDOS = ''; // ej. 'blestgana.cl' para aceptar solo correos del colegio; vacío = cualquier correo
 
 const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un colegio de Chile (desde prekínder hasta 4.º medio). ' +
   'Responde siempre en español de Chile, con lenguaje respetuoso y apropiado para niños y adolescentes. ' +
@@ -38,9 +42,9 @@ const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un cole
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true });
-  if (p.action === 'course') { const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
-  if (p.action === 'activity') { const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
+  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true, central: true });
+  if (p.action === 'course') { ssDe_('cur', p.id); const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
+  if (p.action === 'activity') { ssDe_('act', p.id); const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
   if (!claveOk_(p.key)) return out_({ ok: false, error: 'clave' });
   if (p.action === 'results') return out_({ ok: true, rows: leerResultados_(p.activity) });
   if (p.action === 'activities') return out_({ ok: true, rows: leerActividades_() });
@@ -59,7 +63,10 @@ function doPost(e) {
       case 'image': return out_(imagen_(b));
       case 'progress': return out_(progreso_(b));
       case 'tts': return out_(voz_(b));
-      case 'setKey': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(cambiarClave_(b.newKey));
+      case 'login': return out_(enviarCodigo_(b));
+      case 'verify': return out_(verificarCodigo_(b));
+      case 'logout': if (String(b.key || '').indexOf('t-') === 0) props_().deleteProperty('tok:' + b.key); return out_({ ok: true });
+      case 'setKey': if (!b.key || String(b.key) !== claveDocente_()) return out_({ ok: false, error: 'clave' }); return out_(cambiarClave_(b.newKey));
       case 'saveCourse': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
       case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
       case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
@@ -71,7 +78,62 @@ function doPost(e) {
 }
 
 function claveDocente_() { return PropertiesService.getScriptProperties().getProperty('CLAVE_DOCENTE_APP') || CLAVE_DOCENTE; }
-function claveOk_(k) { return !!k && String(k) === claveDocente_(); }
+let SS_ = null; // planilla en uso: la del profesor que ingresó con correo, o esta misma
+function props_() { return PropertiesService.getScriptProperties(); }
+function abrirSS_(id) { try { return SpreadsheetApp.openById(id); } catch (e) { return null; } }
+function claveOk_(k) {
+  if (!k) return false; k = String(k);
+  if (k === claveDocente_()) { SS_ = null; return true; }
+  if (k.indexOf('t-') === 0) {
+    const email = props_().getProperty('tok:' + k); if (!email) return false;
+    const id = props_().getProperty('prof:' + email); const ss = id && abrirSS_(id);
+    if (!ss) return false; SS_ = ss; return true;
+  }
+  return false;
+}
+function ssDe_(tipo, id) { const sid = id && props_().getProperty(tipo + ':' + id); SS_ = sid ? abrirSS_(sid) : null; }
+function enviarCodigo_(b) {
+  const email = String(b.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'correo' };
+  if (DOMINIOS_PERMITIDOS) {
+    const dom = email.split('@')[1];
+    if (DOMINIOS_PERMITIDOS.split(',').map(s => s.trim().toLowerCase()).indexOf(dom) < 0) return { ok: false, error: 'dominio' };
+  }
+  const c = CacheService.getScriptCache();
+  const n = Number(c.get('envios-' + email) || 0); if (n >= 5) return { ok: false, error: 'muchos' };
+  c.put('envios-' + email, String(n + 1), 3600);
+  const codigo = String(Math.floor(100000 + Math.random() * 900000));
+  c.put('cod-' + email, codigo, 600); c.put('int-' + email, '0', 600);
+  MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Su código para Robi Escuela: ' + codigo,
+    body: 'Hola:\n\nSu código para entrar a Robi Escuela es: ' + codigo + '\n\nVence en 10 minutos. Si usted no lo pidió, puede ignorar este correo.\n\nRobi Escuela' });
+  return { ok: true };
+}
+function verificarCodigo_(b) {
+  const email = String(b.email || '').trim().toLowerCase();
+  const c = CacheService.getScriptCache();
+  const intentos = Number(c.get('int-' + email) || 0); if (intentos >= 5) return { ok: false, error: 'muchos' };
+  c.put('int-' + email, String(intentos + 1), 600);
+  const cod = c.get('cod-' + email);
+  if (!cod || cod !== String(b.code || '').trim()) return { ok: false, error: 'codigo' };
+  c.remove('cod-' + email);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    let id = props_().getProperty('prof:' + email); let ss = id && abrirSS_(id); let nueva = false;
+    if (!ss) {
+      ss = SpreadsheetApp.create('Robi Escuela - ' + email); id = ss.getId(); nueva = true;
+      const f = DriveApp.getFileById(id);
+      const it = DriveApp.getFoldersByName('Robi Escuela - Profesores');
+      f.moveTo(it.hasNext() ? it.next() : DriveApp.createFolder('Robi Escuela - Profesores'));
+      try { f.addEditor(email); } catch (e) {}
+      SS_ = ss; hoja_('Resultados', ENC_RES); hoja_('Actividades', ENC_ACT); hoja_('Cursos', ENC_CUR);
+      const h1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (h1) ss.deleteSheet(h1);
+      props_().setProperty('prof:' + email, id);
+    }
+    const token = 't-' + Utilities.getUuid().replace(/-/g, '');
+    props_().setProperty('tok:' + token, email);
+    return { ok: true, token: token, email: email, sheetUrl: ss.getUrl(), nueva: nueva };
+  } finally { lock.releaseLock(); }
+}
 function cambiarClave_(nueva) {
   nueva = String(nueva || '');
   if (nueva.length < 8) return { ok: false, error: 'corta' };
@@ -99,7 +161,7 @@ function voz_(b) {
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function hoja_(nombre, encabezados) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SS_ || SpreadsheetApp.getActiveSpreadsheet();
   let h = ss.getSheetByName(nombre);
   if (!h) { h = ss.insertSheet(nombre); h.appendRow(encabezados); h.setFrozenRows(1); h.getRange(1, 1, 1, encabezados.length).setFontWeight('bold'); }
   return h;
@@ -111,6 +173,7 @@ const ENC_CUR = ['Fecha', 'ID curso', 'Nombre', 'Nivel', 'Estudiantes', 'Temas p
 
 function guardarResultado_(b) {
   const r = b.result || {};
+  ssDe_('act', r.activityId);
   (r.items || []).forEach((it, i) => { if (it.image && /^data:image\//.test(it.image)) { try { it.imageUrl = guardarImagen_(it.image, (r.code || 'est') + '-' + (r.title || 'actividad') + '-p' + (i + 1)); } catch (e) { it.imageUrl = ''; } delete it.image; } });
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -135,6 +198,7 @@ function leerResultados_(actividad) {
 }
 
 function guardarActividad_(a) {
+  if (SS_ && a && a.id) props_().setProperty('act:' + a.id, SS_.getId());
   const h = hoja_('Actividades', ENC_ACT);
   const datos = JSON.stringify(a).slice(0, 49000);
   const n = h.getLastRow();
@@ -164,6 +228,7 @@ function guardarImagen_(dataUrl, nombre) {
 }
 
 function guardarCurso_(c) {
+  if (SS_ && c && c.id) props_().setProperty('cur:' + c.id, SS_.getId());
   const h = hoja_('Cursos', ENC_CUR);
   const fila = [new Date(), c.id, c.name, c.level, (c.students || []).length, (c.topics || []).join(' | '), JSON.stringify(c).slice(0, 49000)];
   const n = h.getLastRow();

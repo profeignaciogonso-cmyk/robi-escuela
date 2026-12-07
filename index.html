@@ -353,8 +353,9 @@ body.holo #stu.a11y-calm .spin1,body.holo #stu.a11y-calm .spin2,body.holo #stu.a
       <label for="tSchool">Colegio (opcional)</label><input id="tSchool">
       <label for="tPin">PIN para entrar al panel docente (opcional, 4 a 8 números)</label><input id="tPin" type="password" inputmode="numeric" maxlength="8" placeholder="Déjelo vacío si no lo necesita">
     </div>
-    <div class="card">
-      <h2>Conexión con Google Sheets</h2>
+    <div class="card" id="loginCard"></div>
+    <details class="card"><summary><b>Opción avanzada: conectar su propia planilla de Google Sheets</b></summary>
+      <p class="muted">Solo si prefiere que todo quede en una planilla y una clave de Gemini propias, sin pasar por el servidor del colegio.</p>
       <p class="muted">Así los resultados de sus estudiantes llegan solos a <b>su</b> planilla, y su clave de IA queda guardada ahí, no en los dispositivos de los estudiantes.</p>
       <ol class="steps">
         <li>Cree una planilla nueva en Google Sheets (por ejemplo, «Robi – 5.º A Ciencias» o una para todos sus cursos).</li>
@@ -372,7 +373,7 @@ body.holo #stu.a11y-calm .spin1,body.holo #stu.a11y-calm .spin2,body.holo #stu.a
         <p class="muted">Use una clave de al menos 8 caracteres, difícil de adivinar. Se cambia en su planilla sin entrar a Apps Script.</p>
         <div class="row"><input id="tNewKey" type="password" placeholder="Clave nueva" autocomplete="new-password" style="max-width:240px"><input id="tNewKey2" type="password" placeholder="Repita la clave nueva" autocomplete="new-password" style="max-width:240px"><button id="tSetKey">Cambiar clave</button><span id="tSetKeyMsg" class="muted"></span></div>
       </details>
-    </div>
+    </details>
     <div class="card">
       <h2>IA para crear actividades sin planilla (opcional)</h2>
       <p class="muted">Si aún no conecta su planilla, puede pegar aquí una clave de Gemini para generar preguntas y apoyos visuales en este dispositivo. No se comparte con estudiantes.</p>
@@ -522,7 +523,11 @@ const MODELO_TEXTO  = 'gemini-flash-lite-latest';
 const MODELO_IMAGEN = 'gemini-3.1-flash-image';
 const MODELO_VOZ    = 'gemini-2.5-flash-preview-tts'; // voz natural para criollo haitiano
 const PERMITIR_IMAGENES = true;
-const MAX_IA_POR_10_MIN = 300; // límite de seguridad para que nadie abuse de su clave
+const MAX_IA_POR_10_MIN = 600; // límite de seguridad para que nadie abuse de su clave
+
+// Ingreso con correo (modo central): los profesores entran con su correo y un código,
+// y este script les crea su propia planilla en su Drive, compartida con ellos.
+const DOMINIOS_PERMITIDOS = ''; // ej. 'blestgana.cl' para aceptar solo correos del colegio; vacío = cualquier correo
 
 const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un colegio de Chile (desde prekínder hasta 4.º medio). ' +
   'Responde siempre en español de Chile, con lenguaje respetuoso y apropiado para niños y adolescentes. ' +
@@ -530,9 +535,9 @@ const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un cole
 
 function doGet(e) {
   const p = (e &amp;&amp; e.parameter) || {};
-  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true });
-  if (p.action === 'course') { const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
-  if (p.action === 'activity') { const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
+  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true, central: true });
+  if (p.action === 'course') { ssDe_('cur', p.id); const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
+  if (p.action === 'activity') { ssDe_('act', p.id); const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
   if (!claveOk_(p.key)) return out_({ ok: false, error: 'clave' });
   if (p.action === 'results') return out_({ ok: true, rows: leerResultados_(p.activity) });
   if (p.action === 'activities') return out_({ ok: true, rows: leerActividades_() });
@@ -551,7 +556,10 @@ function doPost(e) {
       case 'image': return out_(imagen_(b));
       case 'progress': return out_(progreso_(b));
       case 'tts': return out_(voz_(b));
-      case 'setKey': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(cambiarClave_(b.newKey));
+      case 'login': return out_(enviarCodigo_(b));
+      case 'verify': return out_(verificarCodigo_(b));
+      case 'logout': if (String(b.key || '').indexOf('t-') === 0) props_().deleteProperty('tok:' + b.key); return out_({ ok: true });
+      case 'setKey': if (!b.key || String(b.key) !== claveDocente_()) return out_({ ok: false, error: 'clave' }); return out_(cambiarClave_(b.newKey));
       case 'saveCourse': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
       case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
       case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
@@ -563,7 +571,62 @@ function doPost(e) {
 }
 
 function claveDocente_() { return PropertiesService.getScriptProperties().getProperty('CLAVE_DOCENTE_APP') || CLAVE_DOCENTE; }
-function claveOk_(k) { return !!k &amp;&amp; String(k) === claveDocente_(); }
+let SS_ = null; // planilla en uso: la del profesor que ingresó con correo, o esta misma
+function props_() { return PropertiesService.getScriptProperties(); }
+function abrirSS_(id) { try { return SpreadsheetApp.openById(id); } catch (e) { return null; } }
+function claveOk_(k) {
+  if (!k) return false; k = String(k);
+  if (k === claveDocente_()) { SS_ = null; return true; }
+  if (k.indexOf('t-') === 0) {
+    const email = props_().getProperty('tok:' + k); if (!email) return false;
+    const id = props_().getProperty('prof:' + email); const ss = id &amp;&amp; abrirSS_(id);
+    if (!ss) return false; SS_ = ss; return true;
+  }
+  return false;
+}
+function ssDe_(tipo, id) { const sid = id &amp;&amp; props_().getProperty(tipo + ':' + id); SS_ = sid ? abrirSS_(sid) : null; }
+function enviarCodigo_(b) {
+  const email = String(b.email || '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'correo' };
+  if (DOMINIOS_PERMITIDOS) {
+    const dom = email.split('@')[1];
+    if (DOMINIOS_PERMITIDOS.split(',').map(s => s.trim().toLowerCase()).indexOf(dom) &lt; 0) return { ok: false, error: 'dominio' };
+  }
+  const c = CacheService.getScriptCache();
+  const n = Number(c.get('envios-' + email) || 0); if (n >= 5) return { ok: false, error: 'muchos' };
+  c.put('envios-' + email, String(n + 1), 3600);
+  const codigo = String(Math.floor(100000 + Math.random() * 900000));
+  c.put('cod-' + email, codigo, 600); c.put('int-' + email, '0', 600);
+  MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Su código para Robi Escuela: ' + codigo,
+    body: 'Hola:\n\nSu código para entrar a Robi Escuela es: ' + codigo + '\n\nVence en 10 minutos. Si usted no lo pidió, puede ignorar este correo.\n\nRobi Escuela' });
+  return { ok: true };
+}
+function verificarCodigo_(b) {
+  const email = String(b.email || '').trim().toLowerCase();
+  const c = CacheService.getScriptCache();
+  const intentos = Number(c.get('int-' + email) || 0); if (intentos >= 5) return { ok: false, error: 'muchos' };
+  c.put('int-' + email, String(intentos + 1), 600);
+  const cod = c.get('cod-' + email);
+  if (!cod || cod !== String(b.code || '').trim()) return { ok: false, error: 'codigo' };
+  c.remove('cod-' + email);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    let id = props_().getProperty('prof:' + email); let ss = id &amp;&amp; abrirSS_(id); let nueva = false;
+    if (!ss) {
+      ss = SpreadsheetApp.create('Robi Escuela - ' + email); id = ss.getId(); nueva = true;
+      const f = DriveApp.getFileById(id);
+      const it = DriveApp.getFoldersByName('Robi Escuela - Profesores');
+      f.moveTo(it.hasNext() ? it.next() : DriveApp.createFolder('Robi Escuela - Profesores'));
+      try { f.addEditor(email); } catch (e) {}
+      SS_ = ss; hoja_('Resultados', ENC_RES); hoja_('Actividades', ENC_ACT); hoja_('Cursos', ENC_CUR);
+      const h1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (h1) ss.deleteSheet(h1);
+      props_().setProperty('prof:' + email, id);
+    }
+    const token = 't-' + Utilities.getUuid().replace(/-/g, '');
+    props_().setProperty('tok:' + token, email);
+    return { ok: true, token: token, email: email, sheetUrl: ss.getUrl(), nueva: nueva };
+  } finally { lock.releaseLock(); }
+}
 function cambiarClave_(nueva) {
   nueva = String(nueva || '');
   if (nueva.length &lt; 8) return { ok: false, error: 'corta' };
@@ -591,7 +654,7 @@ function voz_(b) {
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function hoja_(nombre, encabezados) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SS_ || SpreadsheetApp.getActiveSpreadsheet();
   let h = ss.getSheetByName(nombre);
   if (!h) { h = ss.insertSheet(nombre); h.appendRow(encabezados); h.setFrozenRows(1); h.getRange(1, 1, 1, encabezados.length).setFontWeight('bold'); }
   return h;
@@ -603,6 +666,7 @@ const ENC_CUR = ['Fecha', 'ID curso', 'Nombre', 'Nivel', 'Estudiantes', 'Temas p
 
 function guardarResultado_(b) {
   const r = b.result || {};
+  ssDe_('act', r.activityId);
   (r.items || []).forEach((it, i) => { if (it.image &amp;&amp; /^data:image\//.test(it.image)) { try { it.imageUrl = guardarImagen_(it.image, (r.code || 'est') + '-' + (r.title || 'actividad') + '-p' + (i + 1)); } catch (e) { it.imageUrl = ''; } delete it.image; } });
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -627,6 +691,7 @@ function leerResultados_(actividad) {
 }
 
 function guardarActividad_(a) {
+  if (SS_ &amp;&amp; a &amp;&amp; a.id) props_().setProperty('act:' + a.id, SS_.getId());
   const h = hoja_('Actividades', ENC_ACT);
   const datos = JSON.stringify(a).slice(0, 49000);
   const n = h.getLastRow();
@@ -656,6 +721,7 @@ function guardarImagen_(dataUrl, nombre) {
 }
 
 function guardarCurso_(c) {
+  if (SS_ &amp;&amp; c &amp;&amp; c.id) props_().setProperty('cur:' + c.id, SS_.getId());
   const h = hoja_('Cursos', ENC_CUR);
   const fila = [new Date(), c.id, c.name, c.level, (c.students || []).length, (c.topics || []).join(' | '), JSON.stringify(c).slice(0, 49000)];
   const n = h.getLastRow();
@@ -1215,8 +1281,8 @@ fillLevels($('aLevel'));fillLevels($('pLevel'));
 Object.entries(PROFILES).forEach(([k,p])=>$('pProfile').append(el('option',{value:k,text:p.name})));
 const MODE_N={evaluar:'Evaluar',practicar:'Práctica',tarea:'Tarea',proyecto:'Proyecto'};
 
-function abWho(){$('abWho').textContent=['Panel docente',db.t.name,db.t.school].filter(Boolean).join(' · ')}
-async function openTeacher(){if(db.t.pin&&!(await askPin()))return;abWho();show('teacher');$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
+function abWho(){$('abWho').textContent=['Panel docente',db.t.name||db.t.email,db.t.school].filter(Boolean).join(' · ')}
+async function openTeacher(){if(db.t.pin&&!(await askPin()))return;abWho();show('teacher');if(!db.t.key&&!db.t.skipLogin&&!inFrame&&!window.__SKIPLOGIN)setTimeout(loginModal,300);else if(db.t.mode==='correo')pullAll(true);$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
 function tab(n){abWho();document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));['acts','cur','res','seg','set'].forEach(x=>$('tab-'+x).hidden=x!==n);if(n==='res')fillResActs();if(n==='set')fillSettings();if(n==='cur')renderCourses();if(n==='seg')fillSegCourses()}
 document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
 function renderActs(){const L=$('actList');L.textContent='';renderStart();
@@ -1225,14 +1291,14 @@ function renderActs(){const L=$('actList');L.textContent='';renderStart();
     el('div',{},el('b',{text:a.title||'Sin título'}),el('div',{class:'muted'},`${a.subject||''} · ${lvl(a.level).name} · `,el('span',{class:'pill',text:MODE_N[a.mode]||a.mode}),a.synced?' ✓ en planilla':'')),
     el('div',{class:'row'},el('button',{text:'Compartir',class:'pri',onclick:()=>share(a)}),el('button',{text:'Probar',onclick:()=>{db.tested=true;save();startSession(a,{preview:true,src:tSrc(),onEnd:()=>openTeacherNoPin()})}}),el('button',{text:'📽️ Proyector',title:'Robi en la pizarra con todo el curso',onclick:()=>startSession(a,{preview:true,projector:true,kid:{code:'Curso',profile:'general'},src:tSrc(),onEnd:()=>openTeacherNoPin()})}),el('button',{text:'Editar',onclick:()=>openEditor(a)}),el('button',{text:'Resultados',onclick:()=>{tab('res');$('resAct').value=a.id;loadResults()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar actividad?',body:el('p',{text:'Se borra de este dispositivo. Los resultados en su planilla se mantienen.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.acts=db.acts.filter(x=>x.id!==a.id);save();renderActs()}}}))))})}
 function renderStart(){const c=$('tStart');c.textContent='';
-  const steps=[[!!(db.t.url&&db.t.key),'Conectar su Google Sheets','Ajustes y guía → pegue la URL y su clave docente.',()=>tab('set')],[db.courses.length>0,'Crear un curso','Cursos → códigos de sus estudiantes, sin nombres.',()=>tab('cur')],[db.acts.length>0,'Crear una actividad','«＋ Nueva actividad» o «⚡ Ticket de salida».',()=>openEditor(null)],[!!db.tested,'Probarla usted primero','Botón «Probar» de la actividad.',null],[!!db.sharedOnce,'Compartirla con el curso','Botón «Compartir»: QR en la pizarra o enlace.',null]];
+  const steps=[[!!(db.t.url&&db.t.key),'Ingresar con su correo','Le llega un código y su planilla se crea sola.',()=>loginModal()],[db.courses.length>0,'Crear un curso','Cursos → códigos de sus estudiantes, sin nombres.',()=>tab('cur')],[db.acts.length>0,'Crear una actividad','«＋ Nueva actividad» o «⚡ Ticket de salida».',()=>openEditor(null)],[!!db.tested,'Probarla usted primero','Botón «Probar» de la actividad.',null],[!!db.sharedOnce,'Compartirla con el curso','Botón «Compartir»: QR en la pizarra o enlace.',null]];
   const done=steps.filter(s=>s[0]).length;if(done===steps.length||db.t.hideStart){c.hidden=true;return}c.hidden=false;
   c.append(el('div',{class:'row',style:'justify-content:space-between'},el('h3',{style:'margin:0',text:`Primeros pasos (${done} de ${steps.length})`}),el('button',{text:'Ocultar',onclick:()=>{db.t.hideStart=true;save();c.hidden=true}})),
     el('ul',{class:'checklist'},...steps.map(([ok,t,d,go])=>el('li',{},el('span',{class:ok?'ok':'todo',text:ok?'✓ ':'○ '}),el('b',{text:t+': '}),d,go&&!ok?el('button',{style:'margin-left:8px;min-height:0;padding:2px 10px',text:'Ir',onclick:go}):''))))}
 $('guideBtn').addEventListener('click',()=>{const site=baseUrl();const q=el('div',{style:'width:170px'});q.innerHTML=qrSvg(site);
   const li=(...x)=>el('li',{},...x);
   printNodes([el('div',{},el('h2',{text:'Robi Escuela · Guía rápida para profesores'}),el('p',{},'Sitio: ',el('b',{text:site})),q,
-    el('h3',{text:'1. Conectar su planilla (una vez, 10 minutos)'}),el('ol',{},li('Cree una planilla en Google Sheets y abra Extensiones → Apps Script.'),li('En Robi Escuela: Soy profesor → Ajustes y guía → «Copiar el código». Péguelo en Apps Script reemplazando todo.'),li('Complete CLAVE_GEMINI (gratis en aistudio.google.com/apikey) y CLAVE_DOCENTE (una clave que usted invente). Guarde.'),li('Implementar → Nueva implementación → Aplicación web · Ejecutar como: Yo · Acceso: Cualquier usuario. Autorice los permisos.'),li('Copie la URL que termina en /exec y péguela en Ajustes junto a su clave docente. «Probar conexión» debe decir ✓ Conectado.')),
+    el('h3',{text:'1. Entrar (1 minuto)'}),el('ol',{},li('Abra el sitio y elija «Soy profesor o profesora».'),li('Escriba su correo y presione «Enviar código».'),li('Escriba el código de 6 números que le llega al correo (revise spam). Listo: su planilla de resultados se crea sola y se comparte con su correo.'),li('Puede entrar desde cualquier computador o celular con el mismo correo: sus cursos y actividades se traen solos.')),
     el('h3',{text:'2. Usarlo en clases'}),el('ol',{},li('Cursos: cree su curso con códigos (sin nombres). «Generar códigos» imprime la hoja con la correspondencia para usted.'),li('Nueva actividad o ⚡ Ticket de salida: la IA propone preguntas; usted revisa y decide.'),li('Probar → Compartir: QR en la pizarra o enlace. 📽️ Proyector para trabajar con todo el curso.'),li('Resultados: 🟢 En vivo, niveles, 🔎 Errores frecuentes, Excel e informes. Seguimiento: trayectoria por estudiante y por OA.')),
     el('h3',{text:'3. Cuidados'}),el('ul',{},li('Use códigos, nunca nombres. La IA no recibe códigos ni diagnósticos.'),li('La IA no pone notas: los niveles los asigna el docente.'),li('Pida el consentimiento de las familias antes de usar Robi con estudiantes.')),
     el('p',{class:'note',text:'¿Le compartieron una actividad? Abra el «enlace para colegas» y guárdela con su curso.'}))],'Guia Robi Escuela')});
@@ -1587,7 +1653,7 @@ $('consentBtn').addEventListener('click',()=>{const esc2=s=>s||'________________
     p('Estimada familia:'),
     p(`En ${esc2(sch)} usaremos Robi Escuela, un asistente con inteligencia artificial que conversa con los estudiantes para practicar y para responder evaluaciones orales. Su hijo o hija responde por voz, escribiendo, dibujando o con una foto de su trabajo.`),
     el('h3',{text:'Cómo cuidamos sus datos'}),
-    el('ul',{},...['Cada estudiante usa un código, nunca su nombre. No necesita crear cuentas ni dar su correo.','A la inteligencia artificial (Gemini, de Google) solo se envían las preguntas y las respuestas del estudiante: nunca su nombre, su código ni información de salud o apoyos.','No se graba la voz: solo se guarda el texto de la respuesta.','Los resultados quedan en la planilla de Google del profesor o profesora y en una carpeta de su Google Drive (dibujos y fotos). Solo el equipo docente tiene acceso.','La IA no pone notas: los niveles y la retroalimentación los decide el o la docente.','Puede pedir en cualquier momento ver o eliminar las respuestas de su hijo o hija.'].map(x=>el('li',{text:x}))),
+    el('ul',{},...['Cada estudiante usa un código, nunca su nombre. No necesita crear cuentas ni dar su correo.','A la inteligencia artificial (Gemini, de Google) solo se envían las preguntas y las respuestas del estudiante: nunca su nombre, su código ni información de salud o apoyos.','No se graba la voz: solo se guarda el texto de la respuesta.','Los resultados quedan en una planilla de Google del profesor o profesora (dibujos y fotos, en una carpeta de Google Drive del colegio). Solo el equipo docente tiene acceso.','La IA no pone notas: los niveles y la retroalimentación los decide el o la docente.','Puede pedir en cualquier momento ver o eliminar las respuestas de su hijo o hija.'].map(x=>el('li',{text:x}))),
     p(`Docente responsable: ${esc2(tn)}`),
     el('div',{style:'border-top:1px dashed #999;margin-top:22px;padding-top:12px'},el('h3',{text:'Autorización (devolver firmada)'}),
       p('Nombre del o la estudiante: ____________________________________   Curso: ________'),
@@ -1598,13 +1664,46 @@ $('consentBtn').addEventListener('click',()=>{const esc2=s=>s||'________________
 $('privLink').addEventListener('click',e=>{e.preventDefault();modal({title:'Privacidad y uso de datos',body:el('div',{},...[
   ['Sin cuentas ni nombres','Los estudiantes entran con un código que asigna el docente. Robi no pide nombres, correos ni teléfonos.'],
   ['Qué recibe la IA','Solo la pregunta, la respuesta y el apoyo pedagógico que necesita (por ejemplo, lenguaje más simple). Nunca el código ni el diagnóstico.'],
-  ['Dónde quedan los datos','En la planilla de Google y en el Drive del propio docente. Robi Escuela no tiene un servidor propio que guarde respuestas.'],
+  ['Dónde quedan los datos','En una planilla de Google de cada docente, compartida con su correo. Si el docente ingresa con su correo, la planilla la crea el Google Drive que administra Robi Escuela en el colegio; si conecta su propia planilla, queda solo en su Drive.'],
   ['Voz','El reconocimiento de voz lo hace el navegador; no se graban audios.'],
   ['Decisiones','La IA propone y conversa; los niveles, notas y decisiones son siempre del docente.'],
   ['Familias','Se recomienda informar y pedir autorización a las familias (el docente puede imprimir la carta desde Cursos).']].map(([h,t])=>el('p',{},el('b',{text:h+'. '}),t))),buttons:[{label:'Entendido',value:true,pri:true}]})});
+
+/* ----- ingreso con correo (servidor central) ----- */
+const CENTRAL_URL='https://script.google.com/macros/s/AKfycbzm8E-e3Gd154o3XAoi7yBifsoQoNgZcmLWJYwV2MlfWuWXAeqiEO1i4-1lP17Dpc0Lcg/exec';
+const LOGIN_ERR={correo:'Revise el correo: no parece válido.',dominio:'Este servidor solo acepta correos del colegio.',muchos:'Demasiados intentos. Espere unos minutos y vuelva a intentarlo.',codigo:'El código no es correcto o ya venció.'};
+function loginForm(onDone){const box=el('div',{});
+  const email=el('input',{type:'email',placeholder:'nombre@colegio.cl',autocomplete:'email',value:db.t.email||''}),send=el('button',{class:'pri',text:'Enviar código'});
+  const code=el('input',{inputmode:'numeric',maxlength:'6',placeholder:'123456',autocomplete:'one-time-code',style:'max-width:160px;letter-spacing:.3em;font-size:1.2rem'}),go=el('button',{class:'pri',text:'Entrar'});
+  const msg=el('p',{class:'muted'}),step2=el('div',{hidden:true},el('label',{text:'Código de 6 números que le llegó al correo'}),el('div',{class:'row'},code,go));
+  box.append(el('label',{text:'Su correo'}),el('div',{class:'row'},email,send),step2,msg);
+  send.addEventListener('click',async()=>{const e=email.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){msg.textContent=LOGIN_ERR.correo;return}
+    if(inFrame){msg.textContent='Ingrese desde el sitio publicado: la vista previa de Claude no puede conectarse a Google.';return}
+    send.disabled=true;msg.textContent='Enviando…';try{const r=await sheetPost(CENTRAL_URL,{action:'login',email:e},30000);
+      if(r.ok){step2.hidden=false;msg.textContent='Le enviamos un código a '+e+'. Revise también la carpeta de spam.';code.focus()}else msg.textContent=LOGIN_ERR[r.error]||'No se pudo enviar el código.'}catch(x){msg.textContent='No se pudo conectar. Revise su internet.'}send.disabled=false});
+  const verify=async()=>{const e=email.value.trim().toLowerCase(),c=code.value.trim();if(!/^\d{6}$/.test(c)){msg.textContent='Escriba los 6 números.';return}
+    go.disabled=true;msg.textContent=db.t.email?'Entrando…':'Entrando y preparando su planilla (puede tardar unos segundos)…';
+    try{const r=await sheetPost(CENTRAL_URL,{action:'verify',email:e,code:c},45000);
+      if(r.ok){Object.assign(db.t,{url:CENTRAL_URL,key:r.token,email:r.email,sheetUrl:r.sheetUrl,mode:'correo'});db.t.skipLogin=false;save();await pullAll(true);toast('¡Listo! Entró como '+r.email);onDone&&onDone()}
+      else msg.textContent=LOGIN_ERR[r.error]||'No se pudo entrar.'}catch(x){msg.textContent='No se pudo conectar. Intente de nuevo.'}go.disabled=false};
+  go.addEventListener('click',verify);code.addEventListener('keydown',ev=>{if(ev.key==='Enter')verify()});email.addEventListener('keydown',ev=>{if(ev.key==='Enter')send.click()});
+  return box}
+async function pullAll(quiet){if(!db.t.url||!db.t.key||inFrame)return;
+  try{const [c,a]=await Promise.all([sheetGet(db.t.url,{action:'courses',key:db.t.key}),sheetGet(db.t.url,{action:'activities',key:db.t.key})]);
+    let n=0;if(c.ok)(c.rows||[]).forEach(x=>{x.synced=true;const i=db.courses.findIndex(y=>y.id===x.id);if(i<0){db.courses.push(x);n++}else if(!db.courses[i].demo)db.courses[i]=x});
+    if(a.ok)(a.rows||[]).forEach(x=>{x.synced=true;const i=db.acts.findIndex(y=>y.id===x.id);if(i<0){db.acts.push(x);n++}});
+    save();if(!quiet&&n)toast(`Se trajeron ${n} cursos y actividades.`);renderActs();renderCourses()}catch(e){}}
+function renderLogin(){const c=$('loginCard');if(!c)return;c.textContent='';
+  if(db.t.mode==='correo'&&db.t.key){c.append(el('h2',{text:'Su cuenta'}),el('p',{},'Conectado como ',el('b',{text:db.t.email||''}),'. Sus resultados llegan a su propia planilla de Google, compartida con su correo.'),
+    el('div',{class:'row'},el('a',{href:db.t.sheetUrl||'#',target:'_blank',rel:'noopener'},el('button',{text:'Abrir mi planilla'})),el('button',{text:'Traer mis cursos y actividades',onclick:()=>pullAll(false)}),el('button',{class:'warn',text:'Salir',onclick:async()=>{try{await sheetPost(CENTRAL_URL,{action:'logout',key:db.t.key},10000)}catch(e){}Object.assign(db.t,{url:'',key:'',mode:'',sheetUrl:''});save();renderLogin();toast('Sesión cerrada en este dispositivo.')}})));return}
+  c.append(el('h2',{text:'Ingresar con su correo'}),el('p',{class:'muted',text:'Escriba su correo y le enviaremos un código. Robi Escuela crea su planilla de resultados en Google y se la comparte: no necesita configurar nada.'}),loginForm(()=>{renderLogin();fillSettings()}))}
+async function loginModal(){const box=el('div',{},el('p',{class:'muted',text:'Para guardar sus actividades y recibir los resultados de sus estudiantes, ingrese con su correo. Le enviaremos un código de 6 números.'}));
+  let done=false;box.append(loginForm(()=>{done=true;$('modal').classList.remove('on');abWho();renderActs();renderLogin()}));
+  const r=await modal({title:'Ingresar a Robi Escuela',body:box,buttons:[{label:'Ahora no',value:'skip'}]});
+  if(!done&&r==='skip'){db.t.skipLogin=true;save()}abWho();renderActs();renderLogin()}
 /* ----- ajustes ----- */
 const GS=$('gsCode').textContent;
-function fillSettings(){$('tName').value=db.t.name||'';$('tSchool').value=db.t.school||'';$('tPin').value=db.t.pin||'';$('tUrl').value=db.t.url||'';$('tKey').value=db.t.key||'';$('tGkey').value=db.t.gkey||'';
+function fillSettings(){renderLogin();$('tName').value=db.t.name||'';$('tSchool').value=db.t.school||'';$('tPin').value=db.t.pin||'';$('tUrl').value=db.t.url||'';$('tKey').value=db.t.key||'';$('tGkey').value=db.t.gkey||'';
   const vs=$('tVoice');vs.textContent='';vs.append(el('option',{value:'',text:'Automática (español de Chile si existe)'}));voices.forEach(v=>vs.append(el('option',{value:v.name,text:v.name+' ('+v.lang+')'})));vs.value=db.voice||''}
 [['tName','name'],['tSchool','school'],['tUrl','url'],['tKey','key'],['tGkey','gkey']].forEach(([id,k])=>$(id).addEventListener('change',()=>{db.t[k]=$(id).value.trim();save()}));
 $('tPin').addEventListener('change',()=>{const v=$('tPin').value.trim();if(v&&!/^\d{4,8}$/.test(v)){toast('El PIN debe tener de 4 a 8 números.');return}db.t.pin=v;save();toast(v?'PIN guardado.':'PIN quitado.')});

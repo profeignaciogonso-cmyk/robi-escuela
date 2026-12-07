@@ -15,6 +15,14 @@ La interfaz cambia según la edad:
 | 5.º a 8.º básico | Robi mediano, conversación escrita al lado, esquemas y gráficos. |
 | 1.º a 4.º medio | Avatar pequeño e interfaz tipo chat, con esquemas, gráficos y tablas. |
 
+### Ingresar con su correo (lo más fácil)
+
+Los profesores ya no necesitan configurar Google Sheets: en **Soy profesor o profesora** escriben su correo, reciben un código de 6 números y entran. Robi Escuela les crea su planilla de resultados (en la carpeta «Robi Escuela - Profesores» del Drive que administra el servidor) y se la comparte a su correo. Pueden entrar desde cualquier dispositivo con el mismo correo y sus cursos y actividades se traen solos.
+
+El servidor es el Apps Script de quien administra Robi Escuela en el colegio. Para aceptar solo correos del colegio, cambie en el código `DOMINIOS_PERMITIDOS = 'sucolegio.cl'`. La IA de todos los profesores usa la clave de Gemini de ese servidor: revise sus límites de uso.
+
+La opción de conectar una planilla propia sigue disponible en Ajustes → «Opción avanzada».
+
 ### Novedades de la versión 2
 
 - **Cursos:** cree cada curso una vez, con los códigos de sus estudiantes, y elíjalo al crear actividades.
