@@ -54,6 +54,60 @@ table.t th,table.t td{border-bottom:1px solid var(--line);padding:7px 6px;text-a
 .qr svg{width:220px;height:220px;display:block}
 pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;border-radius:10px;max-height:240px;overflow:auto;font-size:.8rem}
 .steps li{margin:6px 0}
+
+/* ===== tema profesional (todo menos la vista del estudiante) ===== */
+body:not(.kid){--bg:#f5f6f8;--card:#fff;--ink:#101828;--muted:#5b6474;--line:#e4e7ec;--acc:#0f6b5c;--soft:#ecf6f3;--fs:16px;background:var(--bg);font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
+body:not(.kid) .wrap{max-width:1080px;padding:20px 24px 40px}
+body:not(.kid) h1{font-size:1.55rem;letter-spacing:-.015em;font-weight:700;margin:18px 0 6px}
+body:not(.kid) h2{font-size:1.15rem;letter-spacing:-.01em;font-weight:650}
+body:not(.kid) h3{font-size:1rem;font-weight:650}
+body:not(.kid) .card{border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:0 1px 2px rgba(16,24,40,.05);background:#fff}
+body:not(.kid) button{border:1px solid #d0d5dd;border-radius:8px;padding:8px 14px;min-height:40px;font-weight:600;font-size:.94rem;color:#344054;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05);transition:background .15s,border-color .15s}
+body:not(.kid) button:hover:not(:disabled){background:#f9fafb;border-color:#b9c0cb}
+body:not(.kid) button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+body:not(.kid) button.pri:hover:not(:disabled){background:#0c5a4d;border-color:#0c5a4d}
+body:not(.kid) button.warn{color:#b42318;border-color:#fda29b}
+body:not(.kid) input,body:not(.kid) select,body:not(.kid) textarea{border:1px solid #d0d5dd;border-radius:8px;padding:9px 12px;box-shadow:0 1px 2px rgba(16,24,40,.04);font-size:.95rem}
+body:not(.kid) input:focus,body:not(.kid) select:focus,body:not(.kid) textarea:focus{outline:none;border-color:#5fb3a2;box-shadow:0 0 0 4px rgba(15,107,92,.12)}
+body:not(.kid) label{font-weight:600;font-size:.9rem;color:#344054;margin:14px 0 6px}
+body:not(.kid) .muted{color:var(--muted)}
+body:not(.kid) .bi{filter:grayscale(1);opacity:.8;margin-right:6px;font-size:.95em}
+body:not(.kid) button.pri .bi{filter:grayscale(1) brightness(3);opacity:.95}
+body:not(.kid) .pill{background:#ecf6f3;color:#0c5a4d;border:1px solid #c7e6dd;font-weight:600;font-size:.78rem}
+body:not(.kid) table.t{font-size:.92rem}
+body:not(.kid) table.t th{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:#667085;font-weight:600;background:#f9fafb;border-bottom:1px solid var(--line);padding:10px 8px}
+body:not(.kid) table.t td{padding:10px 8px;border-bottom:1px solid #eef0f3}
+body:not(.kid) .qedit{border:1px solid var(--line);border-radius:10px;background:#fcfcfd}
+body:not(.kid) .list .item{padding:14px 0}
+body:not(.kid) .visbox{border:1px solid var(--line);border-radius:12px}
+body:not(.kid) .modal .box{border-radius:14px;box-shadow:0 20px 40px -8px rgba(16,24,40,.25)}
+body:not(.kid) .tabs{gap:2px;border-bottom:1px solid var(--line);margin:14px 0 6px;flex-wrap:nowrap;overflow-x:auto}
+body:not(.kid) .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;box-shadow:none;color:#667085;padding:10px 14px;white-space:nowrap}
+body:not(.kid) .tabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc);background:none}
+.appbar{display:flex;align-items:center;gap:12px;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.appbar .logo,.brand .logo{width:38px;height:38px;flex:none}
+.ab-t{flex:1;display:flex;flex-direction:column;line-height:1.2}.ab-t b{font-size:1rem}.ab-t span{font-size:.85rem;color:var(--muted)}
+.brand{display:flex;align-items:center;gap:10px}.brand div{display:flex;flex-direction:column;line-height:1.2}.brand span{font-size:.85rem;color:var(--muted)}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:center;margin:28px 0 8px}
+.hero h1{font-size:2.2rem!important;line-height:1.15;margin:8px 0 12px!important}
+.eyebrow{display:inline-block;font-size:.8rem;font-weight:600;color:#0c5a4d;background:#ecf6f3;border:1px solid #c7e6dd;border-radius:99px;padding:3px 10px}
+.lead{font-size:1.08rem;color:#475467;max-width:560px}
+.hero-face{width:100%;max-width:340px;justify-self:center}
+body:not(.kid) .roles{gap:16px}
+body:not(.kid) .role{border:1px solid var(--line);border-radius:12px;padding:20px;min-height:0;box-shadow:0 1px 2px rgba(16,24,40,.05);gap:6px}
+body:not(.kid) .role:hover{border-color:#5fb3a2!important;box-shadow:0 4px 12px rgba(16,24,40,.08)}
+.role .fi{width:36px;height:36px;padding:7px;border-radius:9px;background:#ecf6f3;color:var(--acc);margin-bottom:4px}
+.role b{font-size:1.05rem!important}.role .go{margin-top:6px;color:var(--acc);font-weight:600;font-size:.9rem}
+.sec{margin:34px 0 12px!important}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.feats div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:2px}
+.feats .fi{grid-row:span 2;width:34px;height:34px;padding:7px;border-radius:9px;background:#ecf6f3;color:var(--acc)}
+.feats b{font-size:.98rem}.feats span{color:var(--muted);font-size:.9rem}
+#h_ring{opacity:0}
+body:not(.kid){min-height:100vh}
+html:has(body:not(.kid)){background:#f5f6f8}
+.foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;text-align:center}
+@media (max-width:760px){.hero{grid-template-columns:1fr}.hero-face{max-width:220px;grid-row:1}.hero h1{font-size:1.7rem!important}}
 /* ===== estudiante ===== */
 #stu{min-height:100vh;display:flex;flex-direction:column}
 #stuTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
@@ -143,16 +197,30 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
 <body>
 <!-- INICIO -->
 <section id="home" class="wrap" hidden>
-  <div class="row" style="justify-content:space-between">
-    <div class="row"><svg width="56" height="56" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg>
-      <div><h1 style="margin:0">Robi Escuela</h1><div class="muted">Un asistente con IA para aprender y evaluar, de prekínder a 4.º medio</div></div></div>
+  <header class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div><b>Robi Escuela</b><span>Asistente pedagógico con IA</span></div></header>
+  <div class="hero">
+    <div class="hero-txt">
+      <span class="eyebrow">De prekínder a 4.º medio · Cualquier asignatura</span>
+      <h1>Un asistente con IA que conversa, evalúa y acompaña a cada estudiante</h1>
+      <p class="lead">Evaluaciones orales con rúbrica, práctica guiada y tareas para la casa. Los resultados llegan a la planilla de Google de cada docente, y la decisión pedagógica es siempre suya.</p>
+    </div>
+    <svg class="hero-face" id="heroFace" viewBox="0 0 400 330" role="img" aria-label="Robi, el asistente"></svg>
   </div>
   <div class="roles">
-    <button class="role" id="goTeacher"><span class="ico">🧑‍🏫</span><b>Soy profesor o profesora</b><span class="muted">Creo actividades de cualquier asignatura y recibo los resultados en mi Google Sheets.</span></button>
-    <button class="role" id="goStudent"><span class="ico">🎒</span><b>Soy estudiante</b><span class="muted">Abro la actividad que me dio mi profesor.</span></button>
-    <button class="role" id="goParent"><span class="ico">🏡</span><b>Soy apoderado o apoderada</b><span class="muted">Practico en casa con mi hijo o hija. Lo que hacemos queda en este dispositivo.</span></button>
+    <button class="role" id="goTeacher"><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H3z"/><path d="M8 20h8M12 16v4"/></svg><b>Soy profesor o profesora</b><span class="muted">Creo actividades, comparto un QR y reviso los resultados de mi curso.</span><span class="go">Entrar →</span></button>
+    <button class="role" id="goStudent"><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><b>Soy estudiante</b><span class="muted">Abro la actividad que me dio mi profesor o profesora.</span><span class="go">Entrar →</span></button>
+    <button class="role" id="goParent"><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg><b>Soy apoderado o apoderada</b><span class="muted">Practico en casa con mi hijo o hija. Lo que hacemos queda en este dispositivo.</span><span class="go">Entrar →</span></button>
   </div>
-  <p class="muted" style="margin-top:18px">Robi no reemplaza al docente: la IA propone y conversa; las decisiones y la evaluación son siempre de una persona.</p>
+  <h2 class="sec">Qué ofrece</h2>
+  <div class="feats">
+    <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>Evaluación oral con rúbrica</b><span>Robi pregunta, escucha y repregunta. El docente asigna los niveles.</span></div>
+    <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></svg><b>Datos en su Google Sheets</b><span>Sin cuentas para estudiantes. Cada docente es dueño de sus resultados.</span></div>
+    <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><b>Inclusiva</b><span>Perfiles de apoyo (CEA, dislexia, TDAH, TDL), accesibilidad y cinco idiomas.</span></div>
+    <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><b>Resultados accionables</b><span>En vivo, errores frecuentes del curso, Excel e informes para la familia y el PIE.</span></div>
+    <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><b>Alineada al currículum</b><span>Actividades por OA y seguimiento del avance de cada estudiante.</span></div>
+    <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Privacidad primero</b><span>Códigos en vez de nombres. La IA nunca recibe códigos ni diagnósticos.</span></div>
+  </div>
+  <footer class="foot">Robi no reemplaza al docente: la IA propone y conversa; las decisiones y la evaluación son siempre de una persona.<br>Creado por el profesor Ignacio González Soto.</footer>
 </section>
 
 <!-- ESTUDIANTE SIN ENLACE -->
@@ -170,10 +238,7 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
 
 <!-- PROFESOR -->
 <section id="teacher" class="wrap" hidden>
-  <div class="row" style="justify-content:space-between">
-    <h1>🧑‍🏫 Panel docente</h1>
-    <button id="tHome">Inicio</button>
-  </div>
+  <header class="appbar"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div class="ab-t"><b>Robi Escuela</b><span id="abWho">Panel docente</span></div><button id="tHome">Inicio</button></header>
   <div id="frameNote" class="card" style="background:#fff8e1" hidden>
     <b>Está viendo una vista previa dentro de Claude.</b> Aquí puede crear y probar actividades con la IA de Claude. Para conectar su Google Sheets y compartir con estudiantes, abra Robi Escuela desde su sitio publicado (vea la Guía en Ajustes).
   </div>
@@ -270,12 +335,13 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
 
 <!-- EDITOR DE ACTIVIDAD -->
 <section id="editor" class="wrap" hidden>
-  <div class="row" style="justify-content:space-between"><h1 id="edTitle">Nueva actividad</h1><button id="edCancel">← Volver</button></div>
+  <header class="appbar"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div class="ab-t"><b>Robi Escuela</b><span>Editor de actividades</span></div><button id="edCancel">← Volver al panel</button></header>
+  <h1 id="edTitle">Nueva actividad</h1>
   <div class="card">
     <label for="aTitle">Título</label><input id="aTitle" placeholder="Ej.: Los estados del agua">
     <div class="row" style="align-items:flex-start">
       <div style="flex:1;min-width:200px"><label for="aSubject">Asignatura</label><input id="aSubject" list="subjects" placeholder="Ciencias Naturales"></div>
-      <div style="flex:1;min-width:180px"><label for="aLevel">Curso</label><select id="aLevel"></select></div>
+      <div style="flex:1;min-width:180px"><label for="aLevel">Nivel</label><select id="aLevel"></select></div>
       <div style="flex:1;min-width:180px"><label for="aMode">Modo</label><select id="aMode"><option value="evaluar">Evaluar (con rúbrica)</option><option value="practicar">Practicar y repasar</option><option value="tarea">Tarea para la casa</option><option value="proyecto">Explica tu proyecto (foto del trabajo)</option></select></div>
     </div>
     <label for="aOA">Objetivo de Aprendizaje del currículum (OA) <span class="muted">opcional, para el seguimiento por OA</span></label>
@@ -305,7 +371,7 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
 
 <!-- APODERADO -->
 <section id="parent" class="wrap" hidden>
-  <div class="row" style="justify-content:space-between"><h1>🏡 En casa con Robi</h1><button id="pHome">Inicio</button></div>
+  <header class="appbar"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div class="ab-t"><b>Robi Escuela</b><span>En casa con Robi</span></div><button id="pHome">Inicio</button></header>
   <div class="card" id="pCourseCard" hidden></div>
   <div class="card" id="pSetup">
     <h2>Configuración</h2>
@@ -713,7 +779,7 @@ function pickVoice(){if(LANG!=='es'){const p=LANGS[LANG].tts;return allVoices.fi
 let RATE=1,MUTE=false;
 let ACTX=null,CUR_SRC=null,TTS_OFF=false;const TTSC=new Map();
 async function geminiSay(text){const url=AISRC.url;if(TTS_OFF||!url||inFrame)return false;
-  try{let r=TTSC.get(text);if(!r){r=await sheetPost(url,{action:'tts',text:String(text).slice(0,600),lang:LANG},25000);if(!r||!r.ok){if(r&&r.error!=='limite')TTS_OFF=true;return false}TTSC.set(text,r)}
+  try{let r=TTSC.get(text);if(!r){r=await sheetPost(url,{action:'tts',text:String(text).slice(0,600),lang:LANG},9000).catch(()=>null);if(!r||!r.ok){TTS_OFF=true;return false}TTSC.set(text,r)}
     const mime=r.mime||'';
     if(!/L16|pcm/i.test(mime)){return await new Promise(res=>{const au=new Audio('data:'+mime+';base64,'+r.audio);au.playbackRate=Math.max(.8,Math.min(1.1,RATE));CUR_SRC={stop:()=>{au.pause();res(true)}};au.onended=()=>res(true);au.onerror=()=>res(false);au.play().catch(()=>res(false))})}
     const m=/rate=(\d+)/.exec(mime);const rate=m?+m[1]:24000;const bin=atob(r.audio);const n=bin.length>>1;
@@ -907,7 +973,7 @@ async function openDraw(){if(!S||!S.waiting)return;const box=el('div',{class:'dr
   if(ok){const u=await shrinkImage(cv.toDataURL('image/png'));if(u)answer('✏️ [dibujo]',u)}}
 function takePhoto(){if(!S||!S.waiting)return;$('photoIn').value='';$('photoIn').click()}
 $('photoIn').addEventListener('change',async()=>{const f=$('photoIn').files&&$('photoIn').files[0];if(!f)return;const rd=new FileReader();rd.onload=async()=>{const u=await shrinkImage(rd.result);if(u)answer('📷 [foto]',u);else toast('No se pudo leer la imagen.')};rd.readAsDataURL(f)});
-function show(id){['home','joinView','teacher','editor','parent','stu','famView'].forEach(x=>$(x).hidden=x!==id);window.scrollTo(0,0)}
+function show(id){['home','joinView','teacher','editor','parent','stu','famView'].forEach(x=>$(x).hidden=x!==id);document.body.classList.toggle('kid',id==='stu');window.scrollTo(0,0)}
 function setCap(t){$('cap').textContent=t||''}
 function addMsg(who,t,img){if(!t)return;const c=$('chat');const m=el('div',{class:'msg '+who,text:t});if(img)m.append(el('img',{src:img,alt:'Respuesta en imagen'}));c.append(m);c.scrollTop=c.scrollHeight;if(S&&S.band!=='pk'&&S.band!=='b1')$('chat').lastChild.scrollIntoView({block:'nearest'})}
 async function robi(t,{m='idle'}={}){if(!t)return;mood(m);setCap(t);addMsg('r',t);S&&S.log.push({who:'robi',t});await say(t);mood('idle')}
@@ -1090,8 +1156,9 @@ fillLevels($('aLevel'));fillLevels($('pLevel'));
 Object.entries(PROFILES).forEach(([k,p])=>$('pProfile').append(el('option',{value:k,text:p.name})));
 const MODE_N={evaluar:'Evaluar',practicar:'Práctica',tarea:'Tarea',proyecto:'Proyecto'};
 
-async function openTeacher(){if(db.t.pin&&!(await askPin()))return;show('teacher');$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
-function tab(n){document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));['acts','cur','res','seg','set'].forEach(x=>$('tab-'+x).hidden=x!==n);if(n==='res')fillResActs();if(n==='set')fillSettings();if(n==='cur')renderCourses();if(n==='seg')fillSegCourses()}
+function abWho(){$('abWho').textContent=['Panel docente',db.t.name,db.t.school].filter(Boolean).join(' · ')}
+async function openTeacher(){if(db.t.pin&&!(await askPin()))return;abWho();show('teacher');$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
+function tab(n){abWho();document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));['acts','cur','res','seg','set'].forEach(x=>$('tab-'+x).hidden=x!==n);if(n==='res')fillResActs();if(n==='set')fillSettings();if(n==='cur')renderCourses();if(n==='seg')fillSegCourses()}
 document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
 function renderActs(){const L=$('actList');L.textContent='';renderStart();
   if(!db.acts.length){L.append(el('p',{class:'muted',text:'Aún no tiene actividades. Cree la primera con «Nueva actividad».'}));return}
@@ -1472,6 +1539,10 @@ function renderHist(){const L=$('pHist');L.textContent='';const k=curKid();const
 
 /* =================== INICIO Y RUTAS =================== */
 $('goTeacher').addEventListener('click',openTeacher);
+try{$('heroFace').innerHTML=FACE_SVG.replace(/id="/g,'id="h_').replace(/url\(#/g,'url(#h_').replace(/href="#/g,'href="#h_')}catch(e){}
+const EMO=/^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\uFE0F?)\s*/u;
+function decoBtns(){if(document.body.classList.contains('kid'))return;document.querySelectorAll('button').forEach(b=>{if(b.closest('#stu'))return;const n=b.firstChild;if(!n||n.nodeType!==3)return;const m=n.textContent.match(EMO);if(!m||m[0].length===n.textContent.length)return;n.textContent=n.textContent.slice(m[0].length);b.prepend(el('span',{class:'bi','aria-hidden':'true',text:m[1]}))})}
+new MutationObserver(()=>decoBtns()).observe(document.body,{childList:true,subtree:true,characterData:true});decoBtns();
 $('goParent').addEventListener('click',openParent);
 $('goStudent').addEventListener('click',()=>{show('joinView');$('joinErr').textContent=''});
 $('joinBack').addEventListener('click',()=>show('home'));
