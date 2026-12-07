@@ -28,6 +28,7 @@ const CLAVE_DOCENTE = 'invente-una-clave-secreta';     // solo usted la conoce: 
 // Opcional
 const MODELO_TEXTO  = 'gemini-flash-lite-latest';
 const MODELO_IMAGEN = 'gemini-3.1-flash-image';
+const MODELO_VOZ    = 'gemini-2.5-flash-preview-tts'; // voz natural para criollo haitiano
 const PERMITIR_IMAGENES = true;
 const MAX_IA_POR_10_MIN = 300; // límite de seguridad para que nadie abuse de su clave
 
@@ -37,10 +38,10 @@ const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un cole
 
 function doGet(e) {
   const p = (e && e.parameter) || {};
-  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES });
+  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true });
   if (p.action === 'course') { const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
   if (p.action === 'activity') { const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
-  if (p.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' });
+  if (!claveOk_(p.key)) return out_({ ok: false, error: 'clave' });
   if (p.action === 'results') return out_({ ok: true, rows: leerResultados_(p.activity) });
   if (p.action === 'activities') return out_({ ok: true, rows: leerActividades_() });
   if (p.action === 'courses') return out_({ ok: true, rows: leerCursos_() });
@@ -57,14 +58,42 @@ function doPost(e) {
       case 'ai': return out_(ia_(b));
       case 'image': return out_(imagen_(b));
       case 'progress': return out_(progreso_(b));
-      case 'saveCourse': if (b.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
-      case 'saveActivity': if (b.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
-      case 'grade': if (b.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
+      case 'tts': return out_(voz_(b));
+      case 'setKey': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(cambiarClave_(b.newKey));
+      case 'saveCourse': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
+      case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
+      case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
     }
     return out_({ ok: false, error: 'accion' });
   } catch (err) {
     return out_({ ok: false, error: String(err && err.message || err) });
   }
+}
+
+function claveDocente_() { return PropertiesService.getScriptProperties().getProperty('CLAVE_DOCENTE_APP') || CLAVE_DOCENTE; }
+function claveOk_(k) { return !!k && String(k) === claveDocente_(); }
+function cambiarClave_(nueva) {
+  nueva = String(nueva || '');
+  if (nueva.length < 8) return { ok: false, error: 'corta' };
+  PropertiesService.getScriptProperties().setProperty('CLAVE_DOCENTE_APP', nueva);
+  return { ok: true };
+}
+
+function voz_(b) {
+  if (!limite_()) return { ok: false, error: 'limite' };
+  const texto = String(b.text || '').slice(0, 600);
+  const c = CacheService.getScriptCache(), k = 'voz-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, (b.lang || '') + texto));
+  const guardado = c.get(k); if (guardado) return JSON.parse(guardado);
+  const idioma = { ht: 'criollo haitiano (kreyòl ayisyen)', fr: 'francés', en: 'inglés', pt: 'portugués' }[b.lang] || 'español de Chile';
+  const j = gemini_(MODELO_VOZ, { contents: [{ parts: [{ text: 'Lee en ' + idioma + ', con voz cálida, clara y pausada para un niño: ' + texto }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } });
+  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const a = parts.find(p => p.inlineData || p.inline_data);
+  if (!a) return { ok: false, error: 'sin audio' };
+  const d = a.inlineData || a.inline_data;
+  const r = { ok: true, audio: d.data, mime: d.mimeType || d.mime_type || 'audio/L16;rate=24000' };
+  try { if (d.data.length < 90000) c.put(k, JSON.stringify(r), 21600); } catch (e) {}
+  return r;
 }
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }

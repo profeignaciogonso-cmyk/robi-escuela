@@ -25,6 +25,9 @@ label{display:block;font-weight:700;margin:12px 0 4px}
 .card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:16px;margin:12px 0}
 .wrap{max-width:980px;margin:0 auto;padding:16px}
 h1{font-size:1.6rem;margin:6px 0}h2{font-size:1.3rem;margin:4px 0 8px}h3{margin:6px 0}
+#stu.proj #cap{font-size:2.2rem;line-height:1.3}#stu.proj .msg{font-size:1.35rem}
+.checklist{list-style:none;padding:0;margin:8px 0}.checklist li{padding:5px 0}.checklist .ok{color:#2f8f78;font-weight:700}.checklist .todo{color:#9a8f76}
+.fam h2{margin-top:0}.fam .lvp{display:inline-block;border-radius:99px;padding:1px 10px;background:#eef8f5;border:1px solid #bfe3d8;font-size:.9rem}
 .live{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}.lv{border-radius:12px;padding:10px;border:2px solid #ddd;background:#fff}.lv.work{border-color:#3b6fd6;background:#eef3fd}.lv.done{border-color:#2f8f78;background:#eaf7f2}.lv.help{border-color:#e0533d;background:#fdeeea}.lv.idle{border-color:#f2b705;background:#fff8e1}.lv.off{opacity:.55}
 button.pill{min-height:0;cursor:pointer}
 .pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:.85rem;background:var(--soft);color:#1d5d4e;border:1px solid #bfe3d8}
@@ -182,11 +185,8 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
     <button role="tab" data-tab="set" aria-selected="false">Ajustes y guía</button>
   </div>
   <div id="tab-acts" role="tabpanel">
-    <div id="tStart" class="card" style="background:#eef8f5" hidden>
-      <h3>Primeros pasos</h3>
-      <ol class="steps"><li><b>Ajustes y guía:</b> conecte su Google Sheets (5 minutos, una sola vez).</li><li><b>Nueva actividad:</b> elija asignatura, curso y modo (evaluar, practicar o tarea).</li><li><b>Compartir:</b> muestre el código QR o envíe el enlace a sus estudiantes.</li><li><b>Resultados:</b> revise lo que respondió cada estudiante y asigne el nivel.</li></ol>
-    </div>
-    <div class="row"><button class="pri" id="newAct">＋ Nueva actividad</button><button id="syncActs">Traer mis actividades de la planilla</button></div>
+    <div id="tStart" class="card" style="background:#eef8f5" hidden></div>
+    <div class="row"><button class="pri" id="newAct">＋ Nueva actividad</button><button id="newTicket">⚡ Ticket de salida</button><button id="syncActs">Traer mis actividades de la planilla</button><button id="guideBtn">📘 Guía para colegas</button></div>
     <div class="card list" id="actList"></div>
   </div>
   <div id="tab-cur" role="tabpanel" hidden>
@@ -209,7 +209,7 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
   <div id="tab-res" role="tabpanel" hidden>
     <div class="card">
       <div class="row"><label for="resAct" style="margin:0">Actividad</label><select id="resAct" style="max-width:420px"></select><button id="resLoad" class="pri">Cargar resultados</button><button id="resLive">🟢 En vivo</button></div>
-      <div class="row" style="margin-top:10px"><button id="resXlsx">📊 Exportar a Excel</button><button id="resCsv">Exportar CSV</button><button id="resPrintCourse">🖨️ Informe del curso</button><button id="resPrintAll">🗂️ Informes individuales</button><button id="resErrors" class="pri">🔎 Errores frecuentes (IA)</button></div>
+      <div class="row" style="margin-top:10px"><button id="resXlsx">📊 Exportar a Excel</button><button id="resCsv">Exportar CSV</button><button id="resPrintCourse">🖨️ Informe del curso</button><button id="resPrintAll">🗂️ Informes individuales</button><button id="resPIE">🧩 Informe PIE</button><button id="resErrors" class="pri">🔎 Errores frecuentes (IA)</button></div>
       <div id="resAnalysis"></div>
       <p class="muted" id="resMsg"></p>
       <div id="resChart"></div>
@@ -250,6 +250,10 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
       <label for="tUrl">URL de la aplicación web (termina en /exec)</label><input id="tUrl" placeholder="https://script.google.com/macros/s/…/exec">
       <label for="tKey">Clave docente (la misma que escribió en el código)</label><input id="tKey" type="password">
       <div class="row" style="margin-top:12px"><button class="pri" id="tTest">Probar conexión</button><span id="tTestMsg" class="muted"></span></div>
+      <details style="margin-top:12px"><summary><b>Cambiar mi clave docente</b></summary>
+        <p class="muted">Use una clave de al menos 8 caracteres, difícil de adivinar. Se cambia en su planilla sin entrar a Apps Script.</p>
+        <div class="row"><input id="tNewKey" type="password" placeholder="Clave nueva" autocomplete="new-password" style="max-width:240px"><input id="tNewKey2" type="password" placeholder="Repita la clave nueva" autocomplete="new-password" style="max-width:240px"><button id="tSetKey">Cambiar clave</button><span id="tSetKeyMsg" class="muted"></span></div>
+      </details>
     </div>
     <div class="card">
       <h2>IA para crear actividades sin planilla (opcional)</h2>
@@ -272,7 +276,7 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
     <div class="row" style="align-items:flex-start">
       <div style="flex:1;min-width:200px"><label for="aSubject">Asignatura</label><input id="aSubject" list="subjects" placeholder="Ciencias Naturales"></div>
       <div style="flex:1;min-width:180px"><label for="aLevel">Curso</label><select id="aLevel"></select></div>
-      <div style="flex:1;min-width:180px"><label for="aMode">Modo</label><select id="aMode"><option value="evaluar">Evaluar (con rúbrica)</option><option value="practicar">Practicar y repasar</option><option value="tarea">Tarea para la casa</option></select></div>
+      <div style="flex:1;min-width:180px"><label for="aMode">Modo</label><select id="aMode"><option value="evaluar">Evaluar (con rúbrica)</option><option value="practicar">Practicar y repasar</option><option value="tarea">Tarea para la casa</option><option value="proyecto">Explica tu proyecto (foto del trabajo)</option></select></div>
     </div>
     <label for="aOA">Objetivo de Aprendizaje del currículum (OA) <span class="muted">opcional, para el seguimiento por OA</span></label>
     <div class="row"><input id="aOA" list="oaList" placeholder="Ej.: OA 12 · Ciencias Naturales 5.º básico" style="flex:1;min-width:240px"><button id="oaSuggest" type="button">✨ Sugerir OA</button><a href="https://www.curriculumnacional.cl" target="_blank" rel="noopener" class="muted">Ver en curriculumnacional.cl</a></div>
@@ -335,6 +339,7 @@ pre.code{white-space:pre-wrap;background:#1f1d2e;color:#e8e6f5;padding:12px;bord
 </section>
 
 <!-- ESTUDIANTE -->
+<section id="famView" class="wrap" hidden><div class="card fam" id="famCard"></div><p class="muted" style="text-align:center">Robi Escuela · Informe para la familia</p></section>
 <section id="stu" hidden>
   <div id="stuTop"><div><div id="stuTitle"></div><div class="dots" id="dots"></div></div><div class="row" style="gap:6px"><span id="stars" class="stars" hidden aria-live="polite"></span><button id="stuLang" aria-label="Idioma">🌐</button><button id="stuA11y" aria-label="Accesibilidad: tamaño de letra, contraste y voz">Aa</button><button id="stuExit" aria-label="Salir">✕</button></div></div>
   <input type="file" id="photoIn" accept="image/*" capture="environment" hidden>
@@ -396,6 +401,7 @@ const CLAVE_DOCENTE = 'invente-una-clave-secreta';     // solo usted la conoce: 
 // Opcional
 const MODELO_TEXTO  = 'gemini-flash-lite-latest';
 const MODELO_IMAGEN = 'gemini-3.1-flash-image';
+const MODELO_VOZ    = 'gemini-2.5-flash-preview-tts'; // voz natural para criollo haitiano
 const PERMITIR_IMAGENES = true;
 const MAX_IA_POR_10_MIN = 300; // límite de seguridad para que nadie abuse de su clave
 
@@ -405,10 +411,10 @@ const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un cole
 
 function doGet(e) {
   const p = (e &amp;&amp; e.parameter) || {};
-  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES });
+  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true });
   if (p.action === 'course') { const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
   if (p.action === 'activity') { const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
-  if (p.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' });
+  if (!claveOk_(p.key)) return out_({ ok: false, error: 'clave' });
   if (p.action === 'results') return out_({ ok: true, rows: leerResultados_(p.activity) });
   if (p.action === 'activities') return out_({ ok: true, rows: leerActividades_() });
   if (p.action === 'courses') return out_({ ok: true, rows: leerCursos_() });
@@ -425,14 +431,42 @@ function doPost(e) {
       case 'ai': return out_(ia_(b));
       case 'image': return out_(imagen_(b));
       case 'progress': return out_(progreso_(b));
-      case 'saveCourse': if (b.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
-      case 'saveActivity': if (b.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
-      case 'grade': if (b.key !== CLAVE_DOCENTE) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
+      case 'tts': return out_(voz_(b));
+      case 'setKey': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(cambiarClave_(b.newKey));
+      case 'saveCourse': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
+      case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
+      case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
     }
     return out_({ ok: false, error: 'accion' });
   } catch (err) {
     return out_({ ok: false, error: String(err &amp;&amp; err.message || err) });
   }
+}
+
+function claveDocente_() { return PropertiesService.getScriptProperties().getProperty('CLAVE_DOCENTE_APP') || CLAVE_DOCENTE; }
+function claveOk_(k) { return !!k &amp;&amp; String(k) === claveDocente_(); }
+function cambiarClave_(nueva) {
+  nueva = String(nueva || '');
+  if (nueva.length &lt; 8) return { ok: false, error: 'corta' };
+  PropertiesService.getScriptProperties().setProperty('CLAVE_DOCENTE_APP', nueva);
+  return { ok: true };
+}
+
+function voz_(b) {
+  if (!limite_()) return { ok: false, error: 'limite' };
+  const texto = String(b.text || '').slice(0, 600);
+  const c = CacheService.getScriptCache(), k = 'voz-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, (b.lang || '') + texto));
+  const guardado = c.get(k); if (guardado) return JSON.parse(guardado);
+  const idioma = { ht: 'criollo haitiano (kreyòl ayisyen)', fr: 'francés', en: 'inglés', pt: 'portugués' }[b.lang] || 'español de Chile';
+  const j = gemini_(MODELO_VOZ, { contents: [{ parts: [{ text: 'Lee en ' + idioma + ', con voz cálida, clara y pausada para un niño: ' + texto }] }],
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } });
+  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const a = parts.find(p => p.inlineData || p.inline_data);
+  if (!a) return { ok: false, error: 'sin audio' };
+  const d = a.inlineData || a.inline_data;
+  const r = { ok: true, audio: d.data, mime: d.mimeType || d.mime_type || 'audio/L16;rate=24000' };
+  try { if (d.data.length &lt; 90000) c.put(k, JSON.stringify(r), 21600); } catch (e) {}
+  return r;
 }
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
@@ -677,11 +711,22 @@ function loadVoices(){allVoices=(window.speechSynthesis&&speechSynthesis.getVoic
 if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function pickVoice(){if(LANG!=='es'){const p=LANGS[LANG].tts;return allVoices.find(v=>v.lang.toLowerCase().startsWith(p))||null}return voices.find(v=>v.name===db.voice)||voices.find(v=>/es[-_]CL/i.test(v.lang))||voices.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||voices[0]||null}
 let RATE=1,MUTE=false;
-function say(text){return new Promise(res=>{
+let ACTX=null,CUR_SRC=null,TTS_OFF=false;const TTSC=new Map();
+async function geminiSay(text){const url=AISRC.url;if(TTS_OFF||!url||inFrame)return false;
+  try{let r=TTSC.get(text);if(!r){r=await sheetPost(url,{action:'tts',text:String(text).slice(0,600),lang:LANG},25000);if(!r||!r.ok){if(r&&r.error!=='limite')TTS_OFF=true;return false}TTSC.set(text,r)}
+    const mime=r.mime||'';
+    if(!/L16|pcm/i.test(mime)){return await new Promise(res=>{const au=new Audio('data:'+mime+';base64,'+r.audio);au.playbackRate=Math.max(.8,Math.min(1.1,RATE));CUR_SRC={stop:()=>{au.pause();res(true)}};au.onended=()=>res(true);au.onerror=()=>res(false);au.play().catch(()=>res(false))})}
+    const m=/rate=(\d+)/.exec(mime);const rate=m?+m[1]:24000;const bin=atob(r.audio);const n=bin.length>>1;
+    ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();if(ACTX.state==='suspended')await ACTX.resume();
+    const buf=ACTX.createBuffer(1,n,rate),ch=buf.getChannelData(0);for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;ch[i]=v/32768}
+    return await new Promise(res=>{const s=ACTX.createBufferSource();s.buffer=buf;s.playbackRate.value=Math.max(.8,Math.min(1.1,RATE));s.connect(ACTX.destination);CUR_SRC={stop:()=>{try{s.stop()}catch(e){}res(true)}};s.onended=()=>{CUR_SRC=null;res(true)};s.start()})}
+  catch(e){return false}}
+async function say(text){if(!MUTE&&text&&LANG==='ht'&&AISRC.url&&!inFrame&&!TTS_OFF){setFace('talk');const ok=await geminiSay(text);if(ok){setFace('idle');return}}return sayBrowser(text)}
+function sayBrowser(text){return new Promise(res=>{
   setFace('talk');
   if(MUTE||!window.speechSynthesis||!text){const t=Math.min(4000,600+String(text||'').length*45);setTimeout(()=>{setFace('idle');res()},MUTE?0:t);return}
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/[*_#>`]/g,''));const v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang=LANG==='es'?'es-CL':LANGS[LANG].stt;u.rate=RATE;let done=false;const fin=()=>{if(done)return;done=true;setFace('idle');res()};u.onend=fin;u.onerror=fin;setTimeout(fin,Math.min(30000,2500+String(text).length*95));speechSynthesis.speak(u)}catch(e){setFace('idle');res()}})}
-function stopTalk(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}setFace('idle')}
+function stopTalk(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}try{CUR_SRC&&CUR_SRC.stop()}catch(e){}CUR_SRC=null;setFace('idle')}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null;
 function listen({onInterim}={}){return new Promise(res=>{
@@ -846,7 +891,7 @@ $('stuLang').addEventListener('click',async()=>{if(!S)return;
   const k=await modal({title:'Idioma · Lang · Language',body:el('p',{class:'muted',text:'Robi conversará en el idioma elegido. Tu profesor verá tus respuestas traducidas al español.'}),buttons:[...Object.entries(LANGS).map(([k,l])=>({label:l.name,value:k,pri:k===LANG})),{label:'Cancelar',value:false}]});
   if(k&&k!==LANG){LANG=k;S.lang=k;toast(LANGS[k].name);S.onLang&&S.onLang()}});
 /* ----- dibujar y foto ----- */
-function mediaAllowed(){return S&&S.act.media!=='off'}
+function mediaAllowed(){return !!S&&(S.act.media!=='off'||S.act.mode==='proyecto')}
 function shrinkImage(src,max=768){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.78))};im.onerror=()=>res(null);im.src=src})}
 async function openDraw(){if(!S||!S.waiting)return;const box=el('div',{class:'drawbox'});const cv=el('canvas',{width:900,height:600,'aria-label':'Lienzo para dibujar'});const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,900,600);ctx.lineCap='round';ctx.lineJoin='round';
   let color='#22213a',w=10,drawing=false,last=null;
@@ -862,7 +907,7 @@ async function openDraw(){if(!S||!S.waiting)return;const box=el('div',{class:'dr
   if(ok){const u=await shrinkImage(cv.toDataURL('image/png'));if(u)answer('✏️ [dibujo]',u)}}
 function takePhoto(){if(!S||!S.waiting)return;$('photoIn').value='';$('photoIn').click()}
 $('photoIn').addEventListener('change',async()=>{const f=$('photoIn').files&&$('photoIn').files[0];if(!f)return;const rd=new FileReader();rd.onload=async()=>{const u=await shrinkImage(rd.result);if(u)answer('📷 [foto]',u);else toast('No se pudo leer la imagen.')};rd.readAsDataURL(f)});
-function show(id){['home','joinView','teacher','editor','parent','stu'].forEach(x=>$(x).hidden=x!==id);window.scrollTo(0,0)}
+function show(id){['home','joinView','teacher','editor','parent','stu','famView'].forEach(x=>$(x).hidden=x!==id);window.scrollTo(0,0)}
 function setCap(t){$('cap').textContent=t||''}
 function addMsg(who,t,img){if(!t)return;const c=$('chat');const m=el('div',{class:'msg '+who,text:t});if(img)m.append(el('img',{src:img,alt:'Respuesta en imagen'}));c.append(m);c.scrollTop=c.scrollHeight;if(S&&S.band!=='pk'&&S.band!=='b1')$('chat').lastChild.scrollIntoView({block:'nearest'})}
 async function robi(t,{m='idle'}={}){if(!t)return;mood(m);setCap(t);addMsg('r',t);S&&S.log.push({who:'robi',t});await say(t);mood('idle')}
@@ -889,9 +934,9 @@ async function breathe(){const a=$('eyeL'),b=$('eyeR');await robi(T('br1'));
 function profilePrompt(){const p=PROFILES[S.profile]||PROFILES.general;return p.desc?('Apoyos que necesita este estudiante: '+p.desc+' '+p.ai):'Sin apoyos específicos.'}
 function ctxPrompt(){const a=S.act,l=lvl(a.level);return `Estudiante de ${l.name}. Asignatura: ${a.subject||'general'}. Objetivo o tema: ${a.goal||a.title}.\nEstilo para este tramo: ${BAND_STYLE[l.band]}\n${profilePrompt()}`}
 
-async function startSession(act,{preview=false,withParent=false,kid=null,src=null,onEnd=null}={}){
+async function startSession(act,{preview=false,withParent=false,kid=null,src=null,onEnd=null,projector=false}={}){
   const l=lvl(act.level);
-  S={act,band:l.band,preview,withParent,kid,onEnd,sessionId:uid(),code:'',profile:'general',lang:'es',stars:0,items:[],log:[],tutor:[],done:0,total:0,startedAt:new Date().toISOString(),waiting:null};LANG='es';$('stars').hidden=true;
+  S={act,band:l.band,preview,withParent,kid,onEnd,sessionId:uid(),code:'',profile:'general',lang:'es',stars:0,items:[],log:[],tutor:[],done:0,total:0,startedAt:new Date().toISOString(),waiting:null,projector,picked:[]};LANG='es';$('stars').hidden=true;$('stu').classList.toggle('proj',!!projector);
   AISRC=src||{url:act.s?scriptUrl(act.s):'',key:''};
   RATE=BAND_RATE[l.band];
   const st=$('stu');st.dataset.band=l.band;show('stu');applyA11y();
@@ -922,9 +967,11 @@ async function identify(){
       if(codes.length&&!f){toast('Ese código no está en la lista. Revísalo con tu profesor.');$('chat').textContent='';S.waiting=h;return}
       S.code=c;S.profile=f?f.profile:'general';S.lang=f&&f.lang||'es';$('chat').textContent='';S.log=[];inp.placeholder='También puedes escribir aquí';res(true)};S.waiting=h})}
 
+function pickStudent(){const all=(S.act.codes||[]).map(c=>c.code);let left=all.filter(c=>!S.picked.includes(c));if(!left.length){S.picked=[];left=all}const c=left[Math.floor(Math.random()*left.length)];S.picked.push(c);setCap('🎲 Responde: '+c);toast('Responde: '+c)}
 function helpButtons(extra){const b=[{mic:true}];
   b.push({e:'🔁',t:'Repetir',on:()=>S.repeat&&S.repeat()});
   b.push(...extra);
+  if(S.projector&&(S.act.codes||[]).length)b.push({e:'🎲',t:'¿Quién responde?',on:pickStudent});
   if(mediaAllowed()){b.push({e:'✏️',t:'Dibujar',on:openDraw});b.push({e:'📷',t:'Foto',on:takePhoto})}
   if(S.band!=='m')b.push({e:'🫧',t:'Respirar',on:()=>breathe()});
   return b}
@@ -966,8 +1013,9 @@ function tutorPrompt(task,extra=''){
   const a=S.act;const hist=S.tutor.slice(-10).map(x=>(x.who==='robi'?'Robi: ':'Estudiante: ')+x.t).join('\n');
   const base=(a.questions||[]).filter(q=>q.q).map((q,i)=>`${i+1}. ${q.q}${q.c?' (se espera: '+q.c+')':''}`).join('\n');
   const vis=a.visual==='off'?'No uses apoyos visuales: "mostrar" siempre null.':(VIS_FORMATS+(a.visual==='noimg'?'\nNo uses el tipo imagen.':''));
+  const proy=a.mode==='proyecto'?`MODO PROYECTO: el estudiante te muestra un trabajo propio (por ejemplo un circuito con Arduino, una pieza impresa en 3D, un programa en Scratch o una maqueta). Si aún no lo has visto, pídele una foto con el botón «📷 Foto» o que lo describa. Luego, una pregunta por turno, pídele que explique cómo funciona, qué decisiones tomó y por qué, qué problemas tuvo y cómo los resolvió, y qué mejoraría. Lo que el profesor quiere observar: "${a.goal||'la comprensión de su proyecto'}". No pongas nota; valora su explicación.\n`:'';
   return `Eres Robi, un tutor amable y paciente. ${ctxPrompt()}
-Es una práctica formativa${S.withParent?' que el estudiante hace en casa acompañado por su apoderado':''}: no hay nota. Enseña con preguntas, da retroalimentación clara (si la respuesta es correcta, dilo y explica por qué; si no, da una pista y deja intentar otra vez una vez antes de explicar). Nunca des datos falsos. Una sola pregunta por turno.
+${proy}${S.projector?'Estás proyectado en la pizarra conversando con todo el curso: habla al grupo («¿quién me puede decir…?»).\n':''}Es una práctica formativa${S.withParent?' que el estudiante hace en casa acompañado por su apoderado':''}: no hay nota. Enseña con preguntas, da retroalimentación clara (si la respuesta es correcta, dilo y explica por qué; si no, da una pista y deja intentar otra vez una vez antes de explicar). Nunca des datos falsos. Una sola pregunta por turno.
 ${base?'Usa como base estas preguntas del profesor, en orden:\n'+base+'\n':''}Llevan ${S.asked} de ${S.total} preguntas.
 ${hist?'Conversación hasta ahora:\n'+hist+'\n':''}
 TAREA AHORA: ${task}${extra?'\n'+extra:''}
@@ -990,7 +1038,7 @@ async function runTutor(){
     {e:'🧠',t:'Explícame',on:async()=>{const r=await ai(tutorPrompt('El estudiante pidió que le expliques de nuevo, más simple y con un ejemplo cotidiano. Después repite la pregunta pendiente.'));await present(r)}},
     {e:'🖼️',t:'Muéstrame',on:async()=>{if(S.act.visual==='off'){toast('Esta actividad no usa apoyos visuales.');return}const r=await ai(tutorPrompt('El estudiante pidió verlo con un apoyo visual. Muestra el apoyo visual más útil ("mostrar" no puede ser null) y explícalo en una frase; luego repite la pregunta pendiente.'));await present(r)}}]));
   mood('think');setCap('…');
-  let r=await ai(tutorPrompt('Inicia: saluda en una frase, explica la idea clave del tema en 1 o 2 frases y haz la primera pregunta.'));
+  let r=await ai(tutorPrompt(S.act.mode==='proyecto'?'Inicia: saluda en una frase y pide al estudiante que te muestre su proyecto con una foto (botón «📷 Foto») o que te cuente qué construyó. "pregunta": true.':'Inicia: saluda en una frase, explica la idea clave del tema en 1 o 2 frases y haz la primera pregunta.'));
   if(!await present(r))return;
   if(r.pregunta!==false){S.asked++;S.done=S.asked-1;dots()}
   while(true){
@@ -1040,16 +1088,28 @@ const tSrc=()=>({url:db.t.url||'',key:db.t.gkey||''});
 function fillLevels(sel,val){sel.textContent='';LEVELS.forEach(l=>sel.append(el('option',{value:l.id,text:l.name})));sel.value=val||'5B'}
 fillLevels($('aLevel'));fillLevels($('pLevel'));
 Object.entries(PROFILES).forEach(([k,p])=>$('pProfile').append(el('option',{value:k,text:p.name})));
-const MODE_N={evaluar:'Evaluar',practicar:'Práctica',tarea:'Tarea'};
+const MODE_N={evaluar:'Evaluar',practicar:'Práctica',tarea:'Tarea',proyecto:'Proyecto'};
 
 async function openTeacher(){if(db.t.pin&&!(await askPin()))return;show('teacher');$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
 function tab(n){document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));['acts','cur','res','seg','set'].forEach(x=>$('tab-'+x).hidden=x!==n);if(n==='res')fillResActs();if(n==='set')fillSettings();if(n==='cur')renderCourses();if(n==='seg')fillSegCourses()}
 document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
-function renderActs(){const L=$('actList');L.textContent='';$('tStart').hidden=!!(db.t.url&&db.acts.length);
+function renderActs(){const L=$('actList');L.textContent='';renderStart();
   if(!db.acts.length){L.append(el('p',{class:'muted',text:'Aún no tiene actividades. Cree la primera con «Nueva actividad».'}));return}
   db.acts.forEach(a=>{L.append(el('div',{class:'item'},
     el('div',{},el('b',{text:a.title||'Sin título'}),el('div',{class:'muted'},`${a.subject||''} · ${lvl(a.level).name} · `,el('span',{class:'pill',text:MODE_N[a.mode]||a.mode}),a.synced?' ✓ en planilla':'')),
-    el('div',{class:'row'},el('button',{text:'Compartir',class:'pri',onclick:()=>share(a)}),el('button',{text:'Probar',onclick:()=>startSession(a,{preview:true,src:tSrc(),onEnd:()=>openTeacherNoPin()})}),el('button',{text:'Editar',onclick:()=>openEditor(a)}),el('button',{text:'Resultados',onclick:()=>{tab('res');$('resAct').value=a.id;loadResults()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar actividad?',body:el('p',{text:'Se borra de este dispositivo. Los resultados en su planilla se mantienen.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.acts=db.acts.filter(x=>x.id!==a.id);save();renderActs()}}}))))})}
+    el('div',{class:'row'},el('button',{text:'Compartir',class:'pri',onclick:()=>share(a)}),el('button',{text:'Probar',onclick:()=>{db.tested=true;save();startSession(a,{preview:true,src:tSrc(),onEnd:()=>openTeacherNoPin()})}}),el('button',{text:'📽️ Proyector',title:'Robi en la pizarra con todo el curso',onclick:()=>startSession(a,{preview:true,projector:true,kid:{code:'Curso',profile:'general'},src:tSrc(),onEnd:()=>openTeacherNoPin()})}),el('button',{text:'Editar',onclick:()=>openEditor(a)}),el('button',{text:'Resultados',onclick:()=>{tab('res');$('resAct').value=a.id;loadResults()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar actividad?',body:el('p',{text:'Se borra de este dispositivo. Los resultados en su planilla se mantienen.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.acts=db.acts.filter(x=>x.id!==a.id);save();renderActs()}}}))))})}
+function renderStart(){const c=$('tStart');c.textContent='';
+  const steps=[[!!(db.t.url&&db.t.key),'Conectar su Google Sheets','Ajustes y guía → pegue la URL y su clave docente.',()=>tab('set')],[db.courses.length>0,'Crear un curso','Cursos → códigos de sus estudiantes, sin nombres.',()=>tab('cur')],[db.acts.length>0,'Crear una actividad','«＋ Nueva actividad» o «⚡ Ticket de salida».',()=>openEditor(null)],[!!db.tested,'Probarla usted primero','Botón «Probar» de la actividad.',null],[!!db.sharedOnce,'Compartirla con el curso','Botón «Compartir»: QR en la pizarra o enlace.',null]];
+  const done=steps.filter(s=>s[0]).length;if(done===steps.length||db.t.hideStart){c.hidden=true;return}c.hidden=false;
+  c.append(el('div',{class:'row',style:'justify-content:space-between'},el('h3',{style:'margin:0',text:`Primeros pasos (${done} de ${steps.length})`}),el('button',{text:'Ocultar',onclick:()=>{db.t.hideStart=true;save();c.hidden=true}})),
+    el('ul',{class:'checklist'},...steps.map(([ok,t,d,go])=>el('li',{},el('span',{class:ok?'ok':'todo',text:ok?'✓ ':'○ '}),el('b',{text:t+': '}),d,go&&!ok?el('button',{style:'margin-left:8px;min-height:0;padding:2px 10px',text:'Ir',onclick:go}):''))))}
+$('guideBtn').addEventListener('click',()=>{const site=baseUrl();const q=el('div',{style:'width:170px'});q.innerHTML=qrSvg(site);
+  const li=(...x)=>el('li',{},...x);
+  printNodes([el('div',{},el('h2',{text:'Robi Escuela · Guía rápida para profesores'}),el('p',{},'Sitio: ',el('b',{text:site})),q,
+    el('h3',{text:'1. Conectar su planilla (una vez, 10 minutos)'}),el('ol',{},li('Cree una planilla en Google Sheets y abra Extensiones → Apps Script.'),li('En Robi Escuela: Soy profesor → Ajustes y guía → «Copiar el código». Péguelo en Apps Script reemplazando todo.'),li('Complete CLAVE_GEMINI (gratis en aistudio.google.com/apikey) y CLAVE_DOCENTE (una clave que usted invente). Guarde.'),li('Implementar → Nueva implementación → Aplicación web · Ejecutar como: Yo · Acceso: Cualquier usuario. Autorice los permisos.'),li('Copie la URL que termina en /exec y péguela en Ajustes junto a su clave docente. «Probar conexión» debe decir ✓ Conectado.')),
+    el('h3',{text:'2. Usarlo en clases'}),el('ol',{},li('Cursos: cree su curso con códigos (sin nombres). «Generar códigos» imprime la hoja con la correspondencia para usted.'),li('Nueva actividad o ⚡ Ticket de salida: la IA propone preguntas; usted revisa y decide.'),li('Probar → Compartir: QR en la pizarra o enlace. 📽️ Proyector para trabajar con todo el curso.'),li('Resultados: 🟢 En vivo, niveles, 🔎 Errores frecuentes, Excel e informes. Seguimiento: trayectoria por estudiante y por OA.')),
+    el('h3',{text:'3. Cuidados'}),el('ul',{},li('Use códigos, nunca nombres. La IA no recibe códigos ni diagnósticos.'),li('La IA no pone notas: los niveles los asigna el docente.'),li('Pida el consentimiento de las familias antes de usar Robi con estudiantes.')),
+    el('p',{class:'note',text:'¿Le compartieron una actividad? Abra el «enlace para colegas» y guárdela con su curso.'}))],'Guia Robi Escuela')});
 function openTeacherNoPin(){show('teacher');$('frameNote').hidden=!inFrame;renderActs()}
 $('newAct').addEventListener('click',()=>openEditor(null));
 $('syncActs').addEventListener('click',async()=>{if(!db.t.url||!db.t.key){toast('Primero conecte su planilla en Ajustes.');return}
@@ -1077,7 +1137,7 @@ $('oaSuggest').addEventListener('click',async()=>{readEd();if(!ED.goal&&!ED.titl
   list.forEach(o=>box.append(el('p',{},el('b',{text:o.codigo+(o.seguro===false?' (verificar)':'')+': '}),String(o.texto||''))));
   const v=await modal({title:'OA sugeridos',body:box,buttons:[...list.map((o,i)=>({label:'Usar '+o.codigo,value:String(i)})),{label:'Cancelar',value:false}]});
   if(v!==false&&v!=null){const o=list[Number(v)];$('aOA').value=`${o.codigo} · ${ED.subject||''} ${lvl(ED.level).name}: ${o.texto}`.slice(0,220)}});
-function modeUI(){const m=$('aMode').value;$('aTareaRow').hidden=m!=='tarea';const tut=m==='practicar'||(m==='tarea'&&$('aTareaType').value==='practicar');$('aTurnsRow').querySelector('div').hidden=!tut;$('qHelp').textContent=tut?'Opcional: si escribe preguntas, el tutor las usa como base. Si no, las crea a partir del objetivo.':'Cada pregunta tiene un criterio de la rúbrica (lo que se espera que el estudiante diga).'}
+function modeUI(){const m=$('aMode').value;$('aTareaRow').hidden=m!=='tarea';const tut=m==='practicar'||m==='proyecto'||(m==='tarea'&&$('aTareaType').value==='practicar');$('aTurnsRow').querySelector('div').hidden=!tut;$('qHelp').textContent=m==='proyecto'?'El estudiante muestra una foto de su trabajo (circuito, pieza 3D, programa, maqueta) y Robi le pide que explique cómo funciona y sus decisiones. Escriba en el objetivo lo que quiere observar. Las preguntas son opcionales.':tut?'Opcional: si escribe preguntas, el tutor las usa como base. Si no, las crea a partir del objetivo.':'Cada pregunta tiene un criterio de la rúbrica (lo que se espera que el estudiante diga).'}
 $('aMode').addEventListener('change',modeUI);$('aTareaType').addEventListener('change',modeUI);
 function readEd(){ED.title=$('aTitle').value.trim();ED.subject=$('aSubject').value.trim();ED.level=$('aLevel').value;ED.mode=$('aMode').value;ED.goal=$('aGoal').value.trim();ED.turns=Number($('aTurns').value)||5;ED.visual=$('aVisual').value;ED.due=$('aDue').value;ED.tareaType=$('aTareaType').value;ED.oa=$('aOA').value.trim();ED.media=$('aMedia').value;ED.courseId=$('aCourse').value;const cu=db.courses.find(x=>x.id===ED.courseId);if(cu){ED.codes=cu.students.map(s=>({...s}));ED.codesText=codesText(ED.codes);ED.course=cu.name}else{ED.codesText=$('aCodes').value;ED.codes=parseCodes(ED.codesText);delete ED.course}ED.teacher=db.t.name||''}
 function renderQs(){const L=$('qList');L.textContent='';
@@ -1110,10 +1170,10 @@ Responde SOLO JSON: {"preguntas":[{"q":"","c":"","s":"","opciones":[],"visual":n
   if(r&&Array.isArray(r.preguntas)){r.preguntas.slice(0,n).forEach(p=>ED.questions.push({q:String(p.q||''),c:String(p.c||''),s:String(p.s||''),opciones:Array.isArray(p.opciones)?p.opciones.map(String).slice(0,4):[],visual:p.visual&&p.visual.tipo?p.visual:null}));renderQs();toast('Revise y ajuste las preguntas: la IA propone, usted decide.')}
   else toast('No se pudieron generar. Revise la conexión con la IA en Ajustes.')});
 $('edCancel').addEventListener('click',()=>openTeacherNoPin());
-$('edPreview').addEventListener('click',()=>{readEd();startSession(ED,{preview:true,src:tSrc(),onEnd:()=>show('editor')})});
+$('edPreview').addEventListener('click',()=>{readEd();db.tested=true;save();startSession(ED,{preview:true,src:tSrc(),onEnd:()=>show('editor')})});
 $('edSave').addEventListener('click',async()=>{readEd();
   if(!ED.title){$('edMsg').textContent='Falta el título.';return}
-  const tut=ED.mode==='practicar'||(ED.mode==='tarea'&&ED.tareaType==='practicar');
+  const tut=ED.mode==='practicar'||ED.mode==='proyecto'||(ED.mode==='tarea'&&ED.tareaType==='practicar');
   if(!tut&&!ED.questions.some(q=>q.q.trim())){$('edMsg').textContent='Agregue al menos una pregunta.';return}
   ED.questions=ED.questions.filter(q=>q.q.trim());
   const i=db.acts.findIndex(x=>x.id===ED.id);ED.synced=false;if(i<0)db.acts.unshift(ED);else db.acts[i]=ED;save();
@@ -1122,7 +1182,7 @@ $('edSave').addEventListener('click',async()=>{readEd();
 function pub(a){const{codesText,synced,...r}=a;return r}
 
 /* ----- compartir ----- */
-async function share(a){
+async function share(a){db.sharedOnce=true;save();
   const sid=scriptId(db.t.url);let link;
   if(sid&&a.synced)link=baseUrl()+'#s='+sid+'&a='+encodeURIComponent(a.id);
   else{const p=pub(a);if(sid)p.s=sid;link=baseUrl()+'#d='+await packAct(p)}
@@ -1133,8 +1193,9 @@ async function share(a){
   const q=el('div',{class:'qr'});try{q.innerHTML=qrSvg(link)}catch(e){q.textContent='El enlace es demasiado largo para un QR.'}
   const inp=el('input',{readonly:true,value:link});
   body.append(el('div',{style:'text-align:center'},q),el('label',{text:'Enlace'}),inp);
-  const r=await modal({title:'Compartir: '+(a.title||''),body,buttons:[{label:'Copiar enlace',value:'copy'},{label:'Imprimir QR',value:'print'},{label:'👩‍🏫 Enlace para colegas',value:'colega'},{label:'Cerrar',value:false,pri:true}]});
+  const r=await modal({title:'Compartir: '+(a.title||''),body,buttons:[{label:'Copiar enlace',value:'copy'},{label:'Imprimir QR',value:'print'},{label:'🏫 Classroom',value:'classroom'},{label:'👩‍🏫 Enlace para colegas',value:'colega'},{label:'Cerrar',value:false,pri:true}]});
   if(r==='colega'){await shareColleague(a);return}
+  if(r==='classroom'){window.open('https://classroom.google.com/share?url='+encodeURIComponent(link)+'&title='+encodeURIComponent(a.title||'Actividad con Robi'),'_blank','noopener,width=640,height=620');return}
   if(r==='copy'){try{await navigator.clipboard.writeText(link);toast('Enlace copiado.')}catch(e){inp.select();toast('Copie el enlace seleccionado.')}}
   if(r==='print')printNodes([el('div',{style:'text-align:center;padding:30px'},el('h2',{text:a.title}),el('p',{text:`${a.subject||''} · ${lvl(a.level).name}`}),(()=>{const d=el('div',{style:'width:320px;margin:0 auto'});d.innerHTML=qrSvg(link);return d})(),el('p',{text:'Escanea el código para conversar con Robi'}))],'QR '+a.title)}
 
@@ -1148,6 +1209,38 @@ async function importShared(packed){let a;try{a=await unpackAct(packed)}catch(e)
   if(db.t.pin&&!(await askPin())){show('home');return}
   const from=a.teacher?` de ${a.teacher}`:'';const copy={...a,id:uid(),synced:false,codes:[],codesText:'',courseId:'',title:a.title||'Actividad compartida'};delete copy.teacher;
   show('teacher');openEditor(copy);$('edTitle').textContent='Actividad compartida'+from;toast('Revise la actividad, elija su curso y guárdela.')}
+
+async function familyLink(x){const d=x.data||{};
+  const p={t:d.title||'',s:d.subject||'',l:d.level||'',f:x.date,oa:d.oa||'',pf:db.t.name||'',c:x.comment||'',sm:d.summary?{l:d.summary.logros||'',p:d.summary.practicar||''}:null,
+    i:(d.items||[]).map((it,k)=>({q:it.q,a:String(it.answerEs||it.answer||'').slice(0,300),n:(d.levels||[])[k]||''}))};
+  const link=baseUrl()+'#f='+await packAct(p);const inp=el('input',{readonly:true,value:link});
+  const r=await modal({title:'Enlace para la familia',body:el('div',{},el('p',{class:'muted',text:'La familia verá lo que respondió su hijo o hija, los niveles, lo que logró y su retroalimentación, en lenguaje simple. El enlace no muestra el código ni el perfil de apoyo, y no da acceso a nada más. Envíelo solo a esa familia.'}),inp),buttons:[{label:'Copiar enlace',value:'copy',pri:true},{label:'Cerrar',value:false}]});
+  if(r==='copy'){try{await navigator.clipboard.writeText(link);toast('Enlace copiado.')}catch(e){inp.select()}}}
+async function showFamily(packed){let p;try{p=await unpackAct(packed)}catch(e){show('home');toast('El enlace está incompleto.');return}
+  history.replaceState(null,'',location.pathname+location.search);const c=$('famCard');c.textContent='';
+  const LVF={4:'Logrado',3:'En desarrollo',2:'Inicial',1:'Aún no logrado'};
+  c.append(el('div',{style:'font-size:2.4rem',text:'🤖📚'}),el('h2',{text:p.t||'Actividad'}),el('p',{class:'muted',text:[p.s,p.l,p.f?new Date(p.f).toLocaleDateString('es-CL'):'',p.pf?'Profesor/a: '+p.pf:''].filter(Boolean).join(' · ')}));
+  if(p.oa)c.append(el('p',{},el('b',{text:'Lo que se está aprendiendo: '}),p.oa));
+  if(p.sm)c.append(el('div',{class:'card',style:'background:#eef8f5'},el('div',{},el('b',{text:'Lo que logró: '}),p.sm.l),el('div',{},el('b',{text:'Lo que conviene reforzar: '}),p.sm.p)));
+  (p.i||[]).forEach((it,k)=>c.append(el('div',{class:'item',style:'display:block'},el('b',{text:(k+1)+'. '+it.q}),el('div',{text:'Respondió: '+(it.a||'—')}),it.n?el('span',{class:'lvp',text:LVF[it.n]||it.n}):'')));
+  if(p.c)c.append(el('p',{},el('b',{text:'Mensaje del profesor o profesora: '}),p.c));
+  c.append(el('p',{class:'muted',text:'Una idea para la casa: pídale que le explique con sus palabras lo que aprendió. Si quiere practicar, use «Soy apoderado/a» en Robi Escuela.'}),el('button',{class:'pri',text:'Ir a Robi Escuela',onclick:()=>show('home')}));
+  show('famView')}
+/* ----- ticket de salida ----- */
+$('newTicket').addEventListener('click',async()=>{const topic=el('input',{placeholder:'Ej.: fracciones equivalentes'}),subj=el('input',{list:'subjects',placeholder:'Asignatura'}),cs=el('select',{});
+  cs.append(el('option',{value:'',text:'Sin curso'}));db.courses.forEach(c=>cs.append(el('option',{value:c.id,text:c.name})));const lv=el('select',{});fillLevels(lv,db.courses[0]?db.courses[0].level:'5B');
+  cs.addEventListener('change',()=>{const c=db.courses.find(x=>x.id===cs.value);if(c)lv.value=c.level});
+  const ok=await modal({title:'⚡ Ticket de salida',body:el('div',{},el('p',{class:'muted',text:'3 preguntas rápidas para el cierre de la clase. Robi no pone nota; usted ve el resumen y los errores frecuentes al terminar.'}),el('label',{text:'¿Qué vieron hoy?'}),topic,el('label',{text:'Asignatura'}),subj,el('label',{text:'Curso'}),cs,el('label',{text:'Nivel'}),lv),buttons:[{label:'Cancelar',value:false},{label:'Crear ticket',value:true,pri:true}]});
+  if(!ok)return;const tp=topic.value.trim();if(!tp){toast('Escriba el tema de la clase.');return}
+  toast('Creando el ticket…');const band=lvl(lv.value).band;
+  const r=await ai(`Crea un ticket de salida de 3 preguntas orales muy breves sobre "${tp}" (${subj.value||'la asignatura'}, ${lvl(lv.value).name}, Chile): 1 de recordar, 1 de comprender y 1 de aplicar a un ejemplo nuevo. Estilo: ${BAND_STYLE[band]}\nCada una con "q", "c" (lo que se espera), "s" (versión más simple) y "opciones" (${band==='pk'?'2 o 3 con emoji':'[]'}).\nResponde SOLO JSON: {"preguntas":[{"q":"","c":"","s":"","opciones":[]}]}`,{src:tSrc()});
+  if(!r||!Array.isArray(r.preguntas)||!r.preguntas.length){toast('No se pudo crear. Revise la conexión con la IA.');return}
+  const cu=db.courses.find(c=>c.id===cs.value);
+  const a={id:uid(),title:'Ticket de salida: '+tp,subject:subj.value.trim(),level:lv.value,mode:'evaluar',ticket:true,goal:tp,turns:3,visual:'off',media:'on',questions:r.preguntas.slice(0,3).map(p=>({q:String(p.q||''),c:String(p.c||''),s:String(p.s||''),opciones:Array.isArray(p.opciones)?p.opciones.map(String).slice(0,3):[],visual:null})),courseId:cu?cu.id:'',codes:cu?cu.students.map(s=>({...s})):[],codesText:cu?codesText(cu.students):'',course:cu?cu.name:undefined,teacher:db.t.name||''};
+  db.acts.unshift(a);save();
+  if(db.t.url&&db.t.key&&!inFrame){try{const x=await sheetPost(db.t.url,{action:'saveActivity',key:db.t.key,activity:pub(a)});if(x.ok){a.synced=true;save()}}catch(e){}}
+  renderActs();openEditor(a);$('edTitle').textContent='⚡ Ticket de salida: revise y guarde';toast('Revise las 3 preguntas y presione Guardar. Luego Compartir.')});
+/* ----- informe PIE ----- */
 
 /* ----- resultados ----- */
 let RES=[];
@@ -1178,15 +1271,15 @@ function detail(i){const x=RES[i],d=x.data||{},box=$('resDetail');box.hidden=fal
   const lv=(d.levels||[]).slice();
   box.append(el('h2',{text:`${d.code} · ${d.title}`}),el('p',{class:'muted',text:`${d.level} · ${MODE_N[d.mode]||d.mode}${d.profile?' · Apoyo: '+d.profile:''}${d.lang&&d.lang!=='es'?' · Idioma: '+(LANGS[d.lang]?.name||d.lang):''}${d.withParent?' · Hecha en casa con apoderado':''}`}));
   if(d.summary)box.append(el('div',{class:'card',style:'background:#eef8f5'},el('b',{text:'Resumen de la IA (revíselo): '}),`Logró: ${d.summary.logros||''} Reforzar: ${d.summary.practicar||''}`));
-  const t=el('table',{class:'t'});t.append(el('tr',{},...['N°','Pregunta y criterio','Respuesta','Apoyos usados',d.kind==='evaluar'?'Nivel':''].map(h=>el('th',{text:h}))));
+  const t=el('table',{class:'t'});t.append(el('tr',{},...['N°','Pregunta y criterio','Respuesta','Apoyos usados',(d.kind==='evaluar'||d.kind==='proyecto')?'Nivel':''].map(h=>el('th',{text:h}))));
   (d.items||[]).forEach((it,k)=>{const sel=el('select',{'aria-label':'Nivel pregunta '+(k+1)});sel.append(el('option',{value:'',text:'—'}));LV.forEach(([v,tx])=>sel.append(el('option',{value:v,text:tx})));sel.value=lv[k]||'';sel.addEventListener('change',()=>{lv[k]=sel.value});
-    t.append(el('tr',{},el('td',{text:k+1}),el('td',{},el('div',{text:it.q}),el('div',{class:'muted',text:it.c?'Criterio: '+it.c:''})),answerCell(it),el('td',{text:apoyos(it)}),el('td',{},d.kind==='evaluar'?sel:'')))});
+    t.append(el('tr',{},el('td',{text:k+1}),el('td',{},el('div',{text:it.q}),el('div',{class:'muted',text:it.c?'Criterio: '+it.c:''})),answerCell(it),el('td',{text:apoyos(it)}),el('td',{},(d.kind==='evaluar'||d.kind==='proyecto')?sel:'')))});
   box.append(t);
   const com=el('textarea',{rows:3,'aria-label':'Comentario'});com.value=x.comment||'';
   box.append(el('label',{text:'Retroalimentación y observaciones'}),com);
   const btn=el('button',{class:'pri',text:'Guardar revisión en la planilla',onclick:async()=>{const nums=lv.map(Number).filter(Boolean);const score=nums.length?nums.reduce((a,b)=>a+b,0):'';btn.disabled=true;
     try{const r=await sheetPost(db.t.url,{action:'grade',key:db.t.key,sessionId:x.sessionId,levels:lv,score,reviewed:true,comment:com.value});if(!r.ok)throw 0;x.score=score;x.reviewed=true;x.comment=com.value;d.levels=lv;toast('Revisión guardada.');loadResults()}catch(e){toast('No se pudo guardar.')}btn.disabled=false}});
-  box.append(el('div',{class:'row',style:'margin-top:10px'},btn,el('button',{text:'🖨️ Imprimir este informe',onclick:()=>printNodes([reportNode({...x,comment:com.value,data:{...d,levels:lv}})],'Informe '+d.code)})));box.scrollIntoView({behavior:'smooth'})}
+  box.append(el('div',{class:'row',style:'margin-top:10px'},btn,el('button',{text:'🖨️ Imprimir este informe',onclick:()=>printNodes([reportNode({...x,comment:com.value,data:{...d,levels:lv}})],'Informe '+d.code)}),el('button',{text:'📨 Enlace para la familia',onclick:()=>familyLink({...x,comment:com.value,data:{...d,levels:lv}})})));box.scrollIntoView({behavior:'smooth'})}
 function needRes(){if(!RES.length){toast('Primero cargue resultados.');return false}return true}
 const fileBase=()=>'Robi_'+(curAct().title||'resultados').replace(/[^\wáéíóúñ]+/gi,'_').slice(0,40);
 $('resCsv').addEventListener('click',()=>{if(!needRes())return;
@@ -1234,6 +1327,11 @@ function analysisNode(r,print){const c=el('div',print?{}:{class:'card',style:'ba
 $('resErrors').addEventListener('click',analyzeErrors);
 $('resPrintCourse').addEventListener('click',()=>{if(needRes())printNodes([courseNode()],'Informe curso '+(curAct().title||''))});
 $('resPrintAll').addEventListener('click',()=>{if(needRes())printNodes(RES.map(reportNode),'Informes '+(curAct().title||''))});
+$('resPIE').addEventListener('click',()=>{if(!needRes())return;const L=RES.filter(x=>(x.data||{}).profile);if(!L.length){toast('En esta actividad no hay estudiantes con perfil de apoyo.');return}
+  const a=curAct(),n=el('div',{class:'rep'});n.append(el('h2',{text:'Informe PIE · '+(a.title||'')}),el('p',{class:'note',text:'Solo estudiantes con perfil de apoyo, para trabajar con el equipo PIE. Uso interno.'}));
+  const t=el('table',{});t.append(el('tr',{},...['Código','Perfil de apoyo','Respondidas','Apoyos pedidos','Puntaje','Comentario'].map(h=>el('th',{text:h}))));
+  L.forEach(x=>{const d=x.data||{},its=d.items||[];t.append(el('tr',{},el('td',{text:d.code}),el('td',{text:d.profile}),el('td',{text:its.filter(i=>i.answer).length+' / '+its.length}),el('td',{text:its.reduce((s,i)=>s+(i.hints||0)+(i.reform||0),0)}),el('td',{text:x.score===''||x.score==null?'—':x.score}),el('td',{text:x.comment||''})))});
+  n.append(t);printNodes([n,...L.map(reportNode)],'Informe PIE '+(a.title||''))});
 /* ----- en vivo ----- */
 $('resLive').addEventListener('click',async()=>{const id=$('resAct').value;if(!id){toast('Elija una actividad.');return}
   if(!db.t.url||!db.t.key||inFrame){toast(inFrame?'La vista en vivo funciona desde el sitio publicado.':'Primero conecte su planilla en Ajustes.');return}
@@ -1257,7 +1355,11 @@ $('segLoad').addEventListener('click',async()=>{const L=$('segList');L.textConte
   const cu=db.courses.find(c=>c.id===$('segCourse').value);const codes=cu?cu.students.map(s=>s.code):[...new Set(ALL.map(x=>(x.data||{}).code).filter(Boolean))].sort();
   $('segMsg').textContent=`${codes.length} estudiantes · ${ALL.length} sesiones en total.`;
   const OA=$('segOA');OA.textContent='';const byOA={};ALL.filter(x=>codes.includes((x.data||{}).code)).forEach(x=>{const d=x.data||{};const k=d.oa||'';if(!k)return;(byOA[k]=byOA[k]||{n:0,lv:[],acts:new Set()});byOA[k].n++;byOA[k].acts.add(d.title);byOA[k].lv.push(...(d.levels||[]))});
-  const ks=Object.keys(byOA);if(ks.length){const tt=el('table',{class:'t'});tt.append(el('tr',{},...['Objetivo de Aprendizaje','Actividades','Sesiones','Nivel promedio del curso'].map(h=>el('th',{text:h}))));ks.forEach(k=>{const v=byOA[k];tt.append(el('tr',{},el('td',{text:k}),el('td',{text:[...v.acts].join(', ')}),el('td',{text:v.n}),el('td',{text:avg(v.lv)===''?'—':avg(v.lv)})))});OA.append(el('h3',{text:'Avance por OA'}),tt)}
+  const ks=Object.keys(byOA);if(ks.length){const tt=el('table',{class:'t'});tt.append(el('tr',{},...['Objetivo de Aprendizaje','Actividades','Sesiones','Nivel promedio del curso'].map(h=>el('th',{text:h}))));ks.forEach(k=>{const v=byOA[k];tt.append(el('tr',{},el('td',{text:k}),el('td',{text:[...v.acts].join(', ')}),el('td',{text:v.n}),el('td',{text:avg(v.lv)===''?'—':avg(v.lv)})))});OA.append(el('h3',{text:'Avance por OA'}),tt);
+    ks.forEach(k=>{const acts={};ALL.filter(x=>codes.includes((x.data||{}).code)&&(x.data||{}).oa===k).forEach(x=>{const d=x.data||{};const id=d.activityId||d.title;(acts[id]=acts[id]||{t:d.title,date:new Date(x.date),lv:[]});acts[id].lv.push(...(d.levels||[]));if(new Date(x.date)<acts[id].date)acts[id].date=new Date(x.date)});
+      const pts=Object.values(acts).filter(a=>avg(a.lv)!=='').sort((p,q)=>p.date-q.date);if(pts.length<2)return;
+      const w=el('div',{class:'visbox',style:'max-width:720px'});w.innerHTML=svgGrafico({clase:'lineas',max:4,titulo:'¿Mejoró el curso? '+k.split(':')[0],etiquetas:pts.map(p=>p.t.slice(0,16)),valores:pts.map(p=>avg(p.lv))});
+      const dif=Math.round((avg(pts[pts.length-1].lv)-avg(pts[0].lv))*10)/10;OA.append(w,el('p',{class:'muted',text:`Del primer al último trabajo de este OA el nivel promedio ${dif>0?'subió '+dif:dif<0?'bajó '+(-dif):'se mantuvo'} (escala 1 a 4).`}))})}
   const t=el('table',{class:'t'});t.append(el('tr',{},...['Código','Actividades','Nivel promedio','Apoyos por pregunta','Última vez',''].map(h=>el('th',{text:h}))));
   codes.forEach(c=>{const m=ALL.filter(x=>(x.data||{}).code===c);const lv=m.flatMap(x=>(x.data||{}).levels||[]);const its=m.flatMap(x=>(x.data||{}).items||[]);const hp=its.length?Math.round(its.reduce((a,i)=>a+(i.hints||0)+(i.reform||0),0)/its.length*10)/10:'—';const last=m.map(x=>new Date(x.date)).sort((a,b)=>b-a)[0];
     t.append(el('tr',{},el('td',{text:c}),el('td',{text:m.length}),el('td',{text:avg(lv)===''?'—':avg(lv)}),el('td',{text:hp}),el('td',{text:last?last.toLocaleDateString('es-CL'):'—'}),el('td',{},el('button',{text:'Ver',disabled:!m.length,onclick:()=>segDetail(c)}))))});L.append(t)});
@@ -1325,6 +1427,12 @@ $('tTest').addEventListener('click',async()=>{const m=$('tTestMsg');db.t.url=$('
   m.textContent='Probando…';
   try{const p=await sheetGet(db.t.url,{action:'ping'});if(!p.ok)throw 0;const a=await sheetGet(db.t.url,{action:'activities',key:db.t.key});
     m.textContent=(a.ok?'✓ Conectado. ':'⚠ Conectado, pero la clave docente no coincide con la del código. ')+(p.ia?'IA lista.':'Falta la clave de Gemini en el código.')+(p.imagenes?'':' Imágenes desactivadas.')}catch(e){m.textContent='No se pudo conectar. Revise que la implementación sea «Cualquier usuario» y que la URL termine en /exec.'}});
+$('tSetKey').addEventListener('click',async()=>{const m=$('tSetKeyMsg'),a=$('tNewKey').value,b=$('tNewKey2').value;
+  if(inFrame){m.textContent='Hágalo desde el sitio publicado.';return}if(!db.t.url||!db.t.key){m.textContent='Primero conecte su planilla con la clave actual.';return}
+  if(a.length<8){m.textContent='Debe tener al menos 8 caracteres.';return}if(a!==b){m.textContent='Las dos claves no coinciden.';return}
+  m.textContent='Cambiando…';try{const r=await sheetPost(db.t.url,{action:'setKey',key:db.t.key,newKey:a});
+    if(r.ok){db.t.key=a;save();$('tKey').value=a;$('tNewKey').value=$('tNewKey2').value='';m.textContent='✓ Clave cambiada. Úsela también en sus otros dispositivos.'}
+    else m.textContent=r.error==='clave'?'La clave actual no es correcta.':r.error==='accion'?'Su código de Apps Script es antiguo: actualícelo para usar esta opción.':'No se pudo cambiar.'}catch(e){m.textContent='No se pudo conectar con la planilla.'}});
 $('tWipe').addEventListener('click',async()=>{if(await modal({title:'¿Borrar todo?',body:el('p',{text:'Se borran actividades, ajustes e historial de este dispositivo. Su planilla de Google no se toca.'}),buttons:[{label:'Cancelar',value:false},{label:'Borrar',value:true,warn:true}]})){localStorage.removeItem(KEY);location.reload()}});
 
 /* =================== APODERADO =================== */
@@ -1373,6 +1481,7 @@ async function route(){
   const withParent=h.get('ap')==='1';
   const onEnd=withParent?openParent:null;
   if(h.get('copiar')){await importShared(h.get('copiar'));return}
+  if(h.get('f')){await showFamily(h.get('f'));return}
   if(h.get('c')&&h.get('k')){const url=scriptUrl(h.get('c'));history.replaceState(null,'',location.pathname+location.search);db.p.src='school';db.p.school=url;save();
     try{const r=await sheetGet(url,{action:'course',id:h.get('k')});if(r.ok){db.p.course={id:r.course.id,name:r.course.name,topics:r.course.topics||[]};if(!db.p.kids.length)P_NEW=true;save();toast('Conectado con '+r.course.name)}}catch(e){toast('No se pudieron traer los temas del curso; puede practicar igual.')}
     if(!db.p.kids.length)P_NEW=true;openParent();return}

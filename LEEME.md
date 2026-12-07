@@ -29,6 +29,18 @@ La interfaz cambia según la edad:
 - **Errores frecuentes (IA):** en Resultados, la IA agrupa las respuestas del curso (sin códigos ni nombres), muestra las ideas erróneas que se repiten y sugiere qué reforzar en la próxima clase. El análisis se incluye en el informe del curso.
 - **Objetivos de Aprendizaje (OA):** cada actividad puede llevar su OA; «✨ Sugerir OA» propone OA del currículum nacional (verifíquelos en curriculumnacional.cl). Seguimiento muestra el avance del curso por OA.
 - **Compartir con colegas:** en Compartir, «Enlace para colegas» entrega una copia de la actividad (sin estudiantes ni resultados) que el colega adapta y guarda en su propia planilla.
+- **⚡ Ticket de salida:** 3 preguntas rápidas (recordar, comprender, aplicar) para el cierre de la clase, creadas por la IA con un clic.
+- **📽️ Modo proyector:** Robi en grande en la pizarra conversando con todo el curso; el botón 🎲 elige al azar quién responde, sin repetir.
+- **Explica tu proyecto:** modo nuevo para Tecnología y otras asignaturas. El estudiante fotografía su circuito, pieza 3D, programa o maqueta, y Robi le pide que explique cómo funciona y por qué tomó sus decisiones.
+- **🧩 Informe PIE:** resultados solo de los estudiantes con perfil de apoyo, para trabajar con el equipo PIE.
+- **📨 Enlace para la familia:** desde la revisión de cada estudiante, un enlace con lo que respondió, los niveles, lo que logró y su mensaje, en lenguaje simple. No muestra el código ni el perfil de apoyo.
+- **¿Mejoró el curso?:** en Seguimiento, si un OA se trabajó en dos o más actividades, un gráfico compara el nivel del curso de la primera a la última.
+- **Cambiar la clave docente** desde Ajustes, sin entrar a Apps Script.
+- **🏫 Classroom:** en Compartir, publique el enlace de la actividad en Google Classroom.
+- **Voz natural en criollo haitiano** generada con Gemini (si falla, Robi usa la voz del navegador).
+- **Primeros pasos y 📘 Guía para colegas:** una lista que marca su avance y una guía imprimible para que otros profesores lo instalen solos.
+
+> Las funciones de clave docente y voz haitiana requieren el código de Apps Script de esta versión (actualícelo e implemente una **Nueva versión**).
 
 > **Si ya tenía la versión 1:** copie el código nuevo (Ajustes y guía → Copiar el código), péguelo en Apps Script reemplazando el anterior, conserve sus claves y vaya a **Implementar → Gestionar implementaciones → Editar → Versión: Nueva versión**. Google le pedirá un permiso nuevo para Drive: sirve para guardar los dibujos y fotos de los estudiantes.
 
