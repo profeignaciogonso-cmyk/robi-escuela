@@ -223,10 +223,16 @@ function limite_() {
 
 function gemini_(modelo, cuerpo) {
   if (CLAVE_GEMINI.indexOf('PEGUE') === 0) throw new Error('Falta la clave de Gemini en el script');
-  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-goog-api-key': CLAVE_GEMINI }, payload: JSON.stringify(cuerpo)
-  });
+  let r;
+  for (let i = 0; i < 3; i++) {
+    r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-goog-api-key': CLAVE_GEMINI }, payload: JSON.stringify(cuerpo)
+    });
+    const code = r.getResponseCode();
+    if (code !== 429 && code !== 500 && code !== 503) break;
+    Utilities.sleep(1500 * (i + 1)); // Gemini ocupado o límite por minuto: esperar y reintentar
+  }
   const j = JSON.parse(r.getContentText());
   if (r.getResponseCode() !== 200) throw new Error((j.error && j.error.message) || ('Gemini ' + r.getResponseCode()));
   return j;

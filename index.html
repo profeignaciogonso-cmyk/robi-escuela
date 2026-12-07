@@ -108,6 +108,59 @@ body:not(.kid){min-height:100vh}
 html:has(body:not(.kid)){background:#f5f6f8}
 .foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;text-align:center}
 @media (max-width:760px){.hero{grid-template-columns:1fr}.hero-face{max-width:220px;grid-row:1}.hero h1{font-size:1.7rem!important}}
+
+/* ===== tema Holograma (opcional) ===== */
+.facewrap{position:relative;display:flex;justify-content:center;align-items:center}
+.hud{position:absolute;height:124%;width:auto;max-height:none;aspect-ratio:1;color:#2ee6ff;pointer-events:none;display:none;filter:drop-shadow(0 0 6px rgba(46,230,255,.6))}
+.hero-wrap .hud{height:128%}
+.hero-wrap{justify-self:center;width:100%;max-width:340px}
+.brand .themeBtn{order:3;margin-left:auto}.brand{justify-content:flex-start}
+.spin1,.spin2,.spin3{transform-origin:200px 200px}
+body.holo .spin1{animation:hspin 26s linear infinite}body.holo .spin2{animation:hspin 14s linear infinite reverse}body.holo .spin3{animation:hspin 40s linear infinite}
+@keyframes hspin{to{transform:rotate(360deg)}}
+body.holo .hud{display:block}
+body.holo{--bg:#040a12;--card:rgba(8,26,40,.62);--ink:#d9f7ff;--muted:#86b6c6;--line:rgba(46,230,255,.28);--acc:#2ee6ff;--soft:rgba(46,230,255,.08);color:var(--ink)!important;
+  background:radial-gradient(ellipse at 50% -10%,rgba(46,230,255,.16),transparent 60%),radial-gradient(ellipse at 100% 100%,rgba(120,80,255,.10),transparent 50%),linear-gradient(rgba(46,230,255,.05) 1px,transparent 1px) 0 0/40px 40px,linear-gradient(90deg,rgba(46,230,255,.05) 1px,transparent 1px) 0 0/40px 40px,#040a12!important;background-attachment:fixed!important}
+html:has(body.holo){background:#040a12!important}
+body.holo::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:40;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
+body.holo::before{content:"";position:fixed;left:0;right:0;height:120px;top:-120px;pointer-events:none;z-index:41;background:linear-gradient(transparent,rgba(46,230,255,.07),transparent);animation:sweep 7s linear infinite}
+@keyframes sweep{to{top:100%}}
+body.holo h1,body.holo h2,body.holo h3,body.holo .ab-t b,body.holo .brand b{color:#e8fbff!important;text-transform:uppercase;letter-spacing:.08em;text-shadow:0 0 12px rgba(46,230,255,.45)}
+body.holo .hero h1{letter-spacing:.03em}
+body.holo .muted,body.holo .ab-t span,body.holo .brand span,body.holo .lead,body.holo .feats span,body.holo .foot{color:var(--muted)!important}
+body.holo a{color:#7ff0ff}
+body.holo .card,body.holo .role,body.holo .feats div,body.holo .qedit,body.holo .modal .box,body.holo #cap,body.holo .msg.r,body.holo .item,body.holo .lv{background:var(--card)!important;border:1px solid var(--line)!important;color:var(--ink)!important;box-shadow:0 0 0 1px rgba(46,230,255,.05) inset,0 0 22px rgba(46,230,255,.08)!important;backdrop-filter:blur(6px);border-radius:6px!important}
+body.holo .card,body.holo .role,body.holo .feats div,body.holo .modal .box{position:relative;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+body.holo .item{background:transparent!important;box-shadow:none!important;border-width:1px 0 0!important}
+body.holo .msg.s{background:rgba(255,190,70,.10)!important;border:1px solid rgba(255,190,70,.45)!important;color:#ffe9c2!important}
+body.holo button{background:rgba(46,230,255,.06)!important;border:1px solid rgba(46,230,255,.45)!important;color:#bff6ff!important;border-radius:4px!important;box-shadow:none!important;text-shadow:0 0 6px rgba(46,230,255,.35)}
+body.holo button:not(.pri):hover:not(:disabled){background:rgba(46,230,255,.16)!important;box-shadow:0 0 14px rgba(46,230,255,.35)!important}
+body.holo button.pri{background:linear-gradient(180deg,#38eaff,#13b6d4)!important;color:#02131c!important;border-color:#7ff0ff!important;text-shadow:none;box-shadow:0 0 18px rgba(46,230,255,.45)!important;font-weight:700}
+body.holo button.warn{border-color:rgba(255,90,90,.6)!important;color:#ffb3b3!important}
+body.holo .tabs{border-bottom-color:var(--line)!important}
+body.holo .tabs button{background:none!important;border:0!important;border-bottom:2px solid transparent!important;color:#7fb3c4!important;text-transform:uppercase;letter-spacing:.08em;font-size:.82rem}
+body.holo .tabs button[aria-selected=true]{color:#2ee6ff!important;border-bottom-color:#2ee6ff!important;box-shadow:0 6px 12px -8px rgba(46,230,255,.8)!important}
+body.holo input,body.holo select,body.holo textarea{background:rgba(2,14,22,.7)!important;border:1px solid rgba(46,230,255,.35)!important;color:#e0faff!important;border-radius:4px!important}
+body.holo input::placeholder,body.holo textarea::placeholder{color:#5f8e9d}
+body.holo select option{background:#071a26;color:#e0faff}
+body.holo label{color:#9fe9f7!important;text-transform:uppercase;letter-spacing:.07em;font-size:.76rem!important}
+body.holo table.t th{background:rgba(46,230,255,.07)!important;color:#7ff0ff!important;border-bottom:1px solid var(--line)!important}
+body.holo table.t td{border-bottom:1px solid rgba(46,230,255,.12)!important}
+body.holo .pill,body.holo .eyebrow{background:rgba(46,230,255,.1)!important;color:#7ff0ff!important;border-color:rgba(46,230,255,.4)!important;text-transform:uppercase;letter-spacing:.06em}
+body.holo .role .fi,body.holo .feats .fi{background:rgba(46,230,255,.1)!important;color:#2ee6ff!important;filter:drop-shadow(0 0 4px rgba(46,230,255,.7))}
+body.holo .role .go{color:#2ee6ff}
+body.holo .appbar,body.holo .foot{border-color:var(--line)!important}
+body.holo .visbox{background:#eaf8fc!important;color:#0b1a24;border:1px solid #7ff0ff!important;box-shadow:0 0 20px rgba(46,230,255,.25)}
+body.holo .bi{filter:grayscale(1) brightness(1.8)!important;opacity:.9}
+body.holo .toast{background:#06202c;border:1px solid #2ee6ff;color:#d9f7ff;box-shadow:0 0 18px rgba(46,230,255,.4)}
+body.holo #face{filter:drop-shadow(0 0 18px rgba(46,230,255,.45))}
+body.holo #mic{background:radial-gradient(circle,#38eaff,#0a7f99)!important;border-color:#bff6ff!important;color:#02131c!important;box-shadow:0 0 24px rgba(46,230,255,.6)!important;border-radius:50%!important}
+body.holo .dots i{background:rgba(46,230,255,.2)}body.holo .dots i.done{background:#2ee6ff;box-shadow:0 0 6px #2ee6ff}body.holo .dots i.cur{background:#ffbe46}
+body.holo .stars{background:rgba(255,190,70,.12);border-color:rgba(255,190,70,.6);color:#ffe2a6}
+body.holo .checklist .ok{color:#2ee6ff}body.holo .lv.help{border-color:rgba(255,90,90,.8)!important}body.holo .lv.done{border-color:#2ee6ff!important}
+body.holo #stu[data-band=m] #leftCol{background:rgba(4,10,18,.92)!important}
+body.holo #stu.a11y-calm .spin1,body.holo #stu.a11y-calm .spin2,body.holo #stu.a11y-calm .spin3{animation:none}
+@media (prefers-reduced-motion:reduce){body.holo .spin1,body.holo .spin2,body.holo .spin3,body.holo::before{animation:none}}
 /* ===== estudiante ===== */
 #stu{min-height:100vh;display:flex;flex-direction:column}
 #stuTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
@@ -197,14 +250,14 @@ html:has(body:not(.kid)){background:#f5f6f8}
 <body>
 <!-- INICIO -->
 <section id="home" class="wrap" hidden>
-  <header class="brand"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div><b>Robi Escuela</b><span>Asistente pedagógico con IA</span></div></header>
+  <header class="brand"><button class="themeBtn" type="button" aria-label="Cambiar tema visual">Tema</button><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div><b>Robi Escuela</b><span>Asistente pedagógico con IA</span></div></header>
   <div class="hero">
     <div class="hero-txt">
       <span class="eyebrow">De prekínder a 4.º medio · Cualquier asignatura</span>
       <h1>Un asistente con IA que conversa, evalúa y acompaña a cada estudiante</h1>
       <p class="lead">Evaluaciones orales con rúbrica, práctica guiada y tareas para la casa. Los resultados llegan a la planilla de Google de cada docente, y la decisión pedagógica es siempre suya.</p>
     </div>
-    <svg class="hero-face" id="heroFace" viewBox="0 0 400 330" role="img" aria-label="Robi, el asistente"></svg>
+    <div class="facewrap hero-wrap"><svg class="hud" viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="200" cy="200" r="190" stroke-opacity=".25" stroke-width="1"/><g class="spin1"><circle cx="200" cy="200" r="178" stroke-width="3" stroke-dasharray="60 18 8 18" stroke-opacity=".7"/></g><g class="spin2"><circle cx="200" cy="200" r="160" stroke-width="1.5" stroke-dasharray="2 8" stroke-opacity=".8"/><path d="M200 26 A174 174 0 0 1 374 200" stroke-width="5" stroke-opacity=".55" stroke-linecap="round"/></g><g class="spin3"><path d="M200 382 A182 182 0 0 1 18 200" stroke-width="2" stroke-opacity=".6"/><circle cx="200" cy="18" r="4" fill="currentColor"/></g><circle cx="200" cy="200" r="140" stroke-opacity=".18" stroke-width="12"/></g><g stroke="currentColor" stroke-opacity=".5"><line x1="200" y1="6" x2="200" y2="22" transform="rotate(0 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(10 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(20 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(30 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(40 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(50 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(60 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(70 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(80 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(90 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(100 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(110 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(120 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(130 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(140 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(150 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(160 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(170 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(180 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(190 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(200 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(210 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(220 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(230 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(240 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(250 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(260 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(270 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(280 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(290 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(300 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(310 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(320 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(330 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(340 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(350 200 200)"/></g></svg><svg class="hero-face" id="heroFace" viewBox="0 0 400 330" role="img" aria-label="Robi, el asistente"></svg></div>
   </div>
   <div class="roles">
     <button class="role" id="goTeacher"><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v11H3z"/><path d="M8 20h8M12 16v4"/></svg><b>Soy profesor o profesora</b><span class="muted">Creo actividades, comparto un QR y reviso los resultados de mi curso.</span><span class="go">Entrar →</span></button>
@@ -220,7 +273,7 @@ html:has(body:not(.kid)){background:#f5f6f8}
     <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg><b>Alineada al currículum</b><span>Actividades por OA y seguimiento del avance de cada estudiante.</span></div>
     <div><svg class="fi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><b>Privacidad primero</b><span>Códigos en vez de nombres. La IA nunca recibe códigos ni diagnósticos.</span></div>
   </div>
-  <footer class="foot">Robi no reemplaza al docente: la IA propone y conversa; las decisiones y la evaluación son siempre de una persona.<br>Creado por el profesor Ignacio González Soto.</footer>
+  <footer class="foot">Robi no reemplaza al docente: la IA propone y conversa; las decisiones y la evaluación son siempre de una persona.<br>Creado por el profesor Ignacio González Soto. · <a href="#" id="privLink">Privacidad y uso de datos</a></footer>
 </section>
 
 <!-- ESTUDIANTE SIN ENLACE -->
@@ -238,7 +291,7 @@ html:has(body:not(.kid)){background:#f5f6f8}
 
 <!-- PROFESOR -->
 <section id="teacher" class="wrap" hidden>
-  <header class="appbar"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div class="ab-t"><b>Robi Escuela</b><span id="abWho">Panel docente</span></div><button id="tHome">Inicio</button></header>
+  <header class="appbar"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="46" rx="22" fill="#8ed8c4"/><rect x="14" y="18" width="36" height="30" rx="14" fill="#fffaf1"/><ellipse cx="25" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><ellipse cx="39" cy="30" rx="4.5" ry="5.5" fill="#2e2b3f"/><path d="M26 39 Q32 44 38 39" fill="none" stroke="#2e2b3f" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="6" r="4" fill="#ff7f6e"/></svg><div class="ab-t"><b>Robi Escuela</b><span id="abWho">Panel docente</span></div><button class="themeBtn" type="button" aria-label="Cambiar tema visual">Tema</button><button id="tHome">Inicio</button></header>
   <div id="frameNote" class="card" style="background:#fff8e1" hidden>
     <b>Está viendo una vista previa dentro de Claude.</b> Aquí puede crear y probar actividades con la IA de Claude. Para conectar su Google Sheets y compartir con estudiantes, abra Robi Escuela desde su sitio publicado (vea la Guía en Ajustes).
   </div>
@@ -251,12 +304,12 @@ html:has(body:not(.kid)){background:#f5f6f8}
   </div>
   <div id="tab-acts" role="tabpanel">
     <div id="tStart" class="card" style="background:#eef8f5" hidden></div>
-    <div class="row"><button class="pri" id="newAct">＋ Nueva actividad</button><button id="newTicket">⚡ Ticket de salida</button><button id="syncActs">Traer mis actividades de la planilla</button><button id="guideBtn">📘 Guía para colegas</button></div>
+    <div class="row"><button class="pri" id="newAct">＋ Nueva actividad</button><button id="newTicket">⚡ Ticket de salida</button><button id="syncActs">Traer mis actividades de la planilla</button><button id="guideBtn">📘 Guía para colegas</button><button id="demoBtn">🎬 Datos de demostración</button></div>
     <div class="card list" id="actList"></div>
   </div>
   <div id="tab-cur" role="tabpanel" hidden>
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2>Mis cursos</h2><div class="row"><button class="pri" id="newCourse">＋ Nuevo curso</button><button id="syncCourses">Traer de la planilla</button></div></div>
+      <div class="row" style="justify-content:space-between"><h2>Mis cursos</h2><div class="row"><button class="pri" id="newCourse">＋ Nuevo curso</button><button id="syncCourses">Traer de la planilla</button><button id="consentBtn">📄 Carta para familias</button></div></div>
       <p class="muted">Cree cada curso una sola vez, con los códigos de sus estudiantes (sin nombres). Luego lo elige al crear una actividad.</p>
       <div class="list" id="courseList"></div>
     </div>
@@ -412,7 +465,7 @@ html:has(body:not(.kid)){background:#f5f6f8}
   <div id="stuMain">
     <div id="leftCol">
       <div class="mrow">
-        <svg id="face" viewBox="0 0 400 330" role="img" aria-label="Robi"><use href="#robotDef"/></svg>
+        <div class="facewrap"><svg class="hud" viewBox="0 0 400 400" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="200" cy="200" r="190" stroke-opacity=".25" stroke-width="1"/><g class="spin1"><circle cx="200" cy="200" r="178" stroke-width="3" stroke-dasharray="60 18 8 18" stroke-opacity=".7"/></g><g class="spin2"><circle cx="200" cy="200" r="160" stroke-width="1.5" stroke-dasharray="2 8" stroke-opacity=".8"/><path d="M200 26 A174 174 0 0 1 374 200" stroke-width="5" stroke-opacity=".55" stroke-linecap="round"/></g><g class="spin3"><path d="M200 382 A182 182 0 0 1 18 200" stroke-width="2" stroke-opacity=".6"/><circle cx="200" cy="18" r="4" fill="currentColor"/></g><circle cx="200" cy="200" r="140" stroke-opacity=".18" stroke-width="12"/></g><g stroke="currentColor" stroke-opacity=".5"><line x1="200" y1="6" x2="200" y2="22" transform="rotate(0 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(10 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(20 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(30 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(40 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(50 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(60 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(70 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(80 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(90 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(100 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(110 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(120 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(130 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(140 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(150 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(160 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(170 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(180 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(190 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(200 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(210 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(220 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(230 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(240 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(250 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(260 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(270 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(280 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(290 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(300 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(310 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(320 200 200)"/><line x1="200" y1="6" x2="200" y2="22" transform="rotate(330 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(340 200 200)"/><line x1="200" y1="6" x2="200" y2="14" transform="rotate(350 200 200)"/></g></svg><svg id="face" viewBox="0 0 400 330" role="img" aria-label="Robi"><use href="#robotDef"/></svg></div>
         <div id="mName" class="muted" hidden></div>
       </div>
       <div id="cap" aria-live="polite"></div>
@@ -662,10 +715,16 @@ function limite_() {
 
 function gemini_(modelo, cuerpo) {
   if (CLAVE_GEMINI.indexOf('PEGUE') === 0) throw new Error('Falta la clave de Gemini en el script');
-  const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
-    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
-    headers: { 'x-goog-api-key': CLAVE_GEMINI }, payload: JSON.stringify(cuerpo)
-  });
+  let r;
+  for (let i = 0; i &lt; 3; i++) {
+    r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelo + ':generateContent', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { 'x-goog-api-key': CLAVE_GEMINI }, payload: JSON.stringify(cuerpo)
+    });
+    const code = r.getResponseCode();
+    if (code !== 429 &amp;&amp; code !== 500 &amp;&amp; code !== 503) break;
+    Utilities.sleep(1500 * (i + 1)); // Gemini ocupado o límite por minuto: esperar y reintentar
+  }
   const j = JSON.parse(r.getContentText());
   if (r.getResponseCode() !== 200) throw new Error((j.error &amp;&amp; j.error.message) || ('Gemini ' + r.getResponseCode()));
   return j;
@@ -757,7 +816,7 @@ async function ai(prompt,{json=true,src=AISRC,images=[]}={}){
   if(LANG!=='es'&&!/^\[sin-idioma\]/.test(prompt))prompt+=`\n\nIDIOMA: el estudiante habla ${LANGS[LANG].ai}. Todo lo que Robi dice al estudiante (decir, respuesta, repregunta, pista, pregunta, opciones) va en ese idioma, simple y claro. Si un campo pide traducción al español, entrégala en español.`;
   prompt=prompt.replace(/^\[sin-idioma\]/,'');
   try{
-    if(src.url&&!inFrame){const r=await sheetPost(src.url,{action:'ai',prompt,json,images});if(r&&r.ok)return json?parseJSON(r.text):r.text;if(r&&r.error==='limite')toast('Robi necesita descansar un momento (límite de uso).');}
+    if(src.url&&!inFrame){for(let k=0;k<2;k++){const r=await sheetPost(src.url,{action:'ai',prompt,json,images}).catch(()=>null);if(r&&r.ok)return json?parseJSON(r.text):r.text;if(r&&r.error==='limite'){toast('Robi necesita descansar un momento (límite de uso).');break}if(k===0){toast('Robi está pensando un poco más…');await sleep(2500)}}}
     if(src.key&&!inFrame){const parts=[{text:SAFE+prompt}];images.forEach(u=>{const m=String(u).match(/^data:(image\/[a-z+]+);base64,(.+)$/);if(m)parts.push({inlineData:{mimeType:m[1],data:m[2]}})});const body={contents:[{role:'user',parts}],generationConfig:{temperature:.6}};if(json)body.generationConfig.responseMimeType='application/json';const j=await geminiDirect(src.key,GEM_TEXT,body);const t=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('');return json?parseJSON(t):t}
     const s=await getSample();if(s){const opts={modelTier:'quick'};if(images.length){try{const lim=await s.limits();if(lim&&lim.images)opts.images=await Promise.all(images.map(u=>fetch(u).then(r=>r.blob())))}catch(e){}}const r=await s(SAFE+prompt+(json?'\n\nResponde solo con JSON válido, sin texto adicional.':''),opts);return json?parseJSON(r.text):r.text}
   }catch(e){console.warn('IA',e)}
@@ -1323,10 +1382,13 @@ function resChart(){const box=$('resChart');box.textContent='';const st=qStats()
   const v={tipo:'grafico',clase:'barras',max:4,titulo:'Nivel promedio por pregunta (1 a 4)',etiquetas:st.map(q=>'P'+(q.i+1)),valores:st.map(q=>q.avg||0)};
   const w=el('div',{class:'visbox',style:'max-width:720px'});w.innerHTML=svgGrafico(v);box.append(w,el('p',{class:'muted',text:'Las preguntas con promedio más bajo son buenas candidatas para reforzar en clases.'}))}
 async function loadResults(){fillResActs();const id=$('resAct').value;$('resDetail').hidden=true;const T=$('resTable');T.textContent='';$('resChart').textContent='';$('resAnalysis').textContent='';ANALYSIS=null;
+  if(String(id).startsWith('demo-')){RES=demoRows().filter(x=>x.data.activityId===id);showResTable();return}
   if(!db.t.url||!db.t.key){$('resMsg').textContent='Conecte su planilla en «Ajustes y guía» para recibir resultados.';return}
   if(inFrame){$('resMsg').textContent='Los resultados se ven desde el sitio publicado de Robi Escuela (no desde la vista previa de Claude).';return}
   $('resMsg').textContent='Cargando…';
   try{const r=await sheetGet(db.t.url,{action:'results',key:db.t.key,activity:id});if(!r.ok)throw new Error(r.error);RES=r.rows||[];}catch(e){$('resMsg').textContent='No se pudo leer la planilla. Revise la URL y la clave docente.';return}
+  showResTable()}
+function showResTable(){const T=$('resTable');
   const rev=RES.filter(x=>x.reviewed).length;
   $('resMsg').textContent=RES.length?`${RES.length} ${RES.length===1?'sesión':'sesiones'} · ${rev} revisada${rev===1?'':'s'}.`:'Aún no llegan resultados para esta actividad.';
   if(!RES.length)return;resChart();
@@ -1345,6 +1407,7 @@ function detail(i){const x=RES[i],d=x.data||{},box=$('resDetail');box.hidden=fal
   const com=el('textarea',{rows:3,'aria-label':'Comentario'});com.value=x.comment||'';
   box.append(el('label',{text:'Retroalimentación y observaciones'}),com);
   const btn=el('button',{class:'pri',text:'Guardar revisión en la planilla',onclick:async()=>{const nums=lv.map(Number).filter(Boolean);const score=nums.length?nums.reduce((a,b)=>a+b,0):'';btn.disabled=true;
+    if(String(x.sessionId).startsWith('demo-')){const g=(db.demoGrades=db.demoGrades||{});g[x.sessionId]={levels:lv,score,comment:com.value};save();toast('Revisión guardada (demostración).');loadResults();btn.disabled=false;return}
     try{const r=await sheetPost(db.t.url,{action:'grade',key:db.t.key,sessionId:x.sessionId,levels:lv,score,reviewed:true,comment:com.value});if(!r.ok)throw 0;x.score=score;x.reviewed=true;x.comment=com.value;d.levels=lv;toast('Revisión guardada.');loadResults()}catch(e){toast('No se pudo guardar.')}btn.disabled=false}});
   box.append(el('div',{class:'row',style:'margin-top:10px'},btn,el('button',{text:'🖨️ Imprimir este informe',onclick:()=>printNodes([reportNode({...x,comment:com.value,data:{...d,levels:lv}})],'Informe '+d.code)}),el('button',{text:'📨 Enlace para la familia',onclick:()=>familyLink({...x,comment:com.value,data:{...d,levels:lv}})})));box.scrollIntoView({behavior:'smooth'})}
 function needRes(){if(!RES.length){toast('Primero cargue resultados.');return false}return true}
@@ -1401,9 +1464,10 @@ $('resPIE').addEventListener('click',()=>{if(!needRes())return;const L=RES.filte
   n.append(t);printNodes([n,...L.map(reportNode)],'Informe PIE '+(a.title||''))});
 /* ----- en vivo ----- */
 $('resLive').addEventListener('click',async()=>{const id=$('resAct').value;if(!id){toast('Elija una actividad.');return}
-  if(!db.t.url||!db.t.key||inFrame){toast(inFrame?'La vista en vivo funciona desde el sitio publicado.':'Primero conecte su planilla en Ajustes.');return}
+  const isDemo=String(id).startsWith('demo-');
+  if(!isDemo&&(!db.t.url||!db.t.key||inFrame)){toast(inFrame?'La vista en vivo funciona desde el sitio publicado.':'Primero conecte su planilla en Ajustes.');return}
   const a=curAct(),box=el('div',{}),grid=el('div',{class:'live'}),info=el('p',{class:'muted',text:'Conectando…'});box.append(info,grid);
-  let on=true;const tick=async()=>{if(!on)return;try{const r=await sheetGet(db.t.url,{action:'live',key:db.t.key,activity:id},15000);if(!r.ok)throw 0;const rows=(r.rows||[]).sort((p,q)=>String(p.code).localeCompare(String(q.code)));
+  let on=true;const tick=async()=>{if(!on)return;try{const r=isDemo?{ok:true,rows:demoLive(a)}:await sheetGet(db.t.url,{action:'live',key:db.t.key,activity:id},15000);if(!r.ok)throw 0;const rows=(r.rows||[]).sort((p,q)=>String(p.code).localeCompare(String(q.code)));
       const known=(a.codes||[]).map(c=>c.code);grid.textContent='';
       rows.forEach(x=>{const old=Date.now()-x.t>5*60000&&x.status!=='terminó';const cls=x.status==='terminó'?'done':old?'idle':x.hints>=3?'help':'work';
         grid.append(el('div',{class:'lv '+cls},el('b',{text:x.code||'(sin código)'}),el('div',{text:x.status==='terminó'?'✅ Terminó':`${x.done}/${x.total||'?'}`}),x.hints?el('div',{class:'muted',text:'Apoyos: '+x.hints}):'',old?el('div',{class:'muted',text:'Sin actividad hace rato'}):''))});
@@ -1415,10 +1479,14 @@ $('resLive').addEventListener('click',async()=>{const id=$('resAct').value;if(!i
 let ALL=[];
 function fillSegCourses(){const s=$('segCourse'),v=s.value;s.textContent='';s.append(el('option',{value:'',text:'Todos los estudiantes'}));db.courses.forEach(c=>s.append(el('option',{value:c.id,text:c.name})));s.value=v}
 $('segLoad').addEventListener('click',async()=>{const L=$('segList');L.textContent='';$('segDetail').hidden=true;
+  const cuD=db.courses.find(c=>c.id===$('segCourse').value);
+  if(cuD&&cuD.demo){ALL=demoRows();segRender();return}
   if(!db.t.url||!db.t.key){$('segMsg').textContent='Conecte su planilla en «Ajustes y guía».';return}
   if(inFrame){$('segMsg').textContent='El seguimiento se ve desde el sitio publicado de Robi Escuela.';return}
   $('segMsg').textContent='Cargando todas las actividades…';
   try{const r=await sheetGet(db.t.url,{action:'results',key:db.t.key});if(!r.ok)throw 0;ALL=r.rows||[]}catch(e){$('segMsg').textContent='No se pudo leer la planilla.';return}
+  segRender()});
+function segRender(){const L=$('segList');
   const cu=db.courses.find(c=>c.id===$('segCourse').value);const codes=cu?cu.students.map(s=>s.code):[...new Set(ALL.map(x=>(x.data||{}).code).filter(Boolean))].sort();
   $('segMsg').textContent=`${codes.length} estudiantes · ${ALL.length} sesiones en total.`;
   const OA=$('segOA');OA.textContent='';const byOA={};ALL.filter(x=>codes.includes((x.data||{}).code)).forEach(x=>{const d=x.data||{};const k=d.oa||'';if(!k)return;(byOA[k]=byOA[k]||{n:0,lv:[],acts:new Set()});byOA[k].n++;byOA[k].acts.add(d.title);byOA[k].lv.push(...(d.levels||[]))});
@@ -1429,7 +1497,7 @@ $('segLoad').addEventListener('click',async()=>{const L=$('segList');L.textConte
       const dif=Math.round((avg(pts[pts.length-1].lv)-avg(pts[0].lv))*10)/10;OA.append(w,el('p',{class:'muted',text:`Del primer al último trabajo de este OA el nivel promedio ${dif>0?'subió '+dif:dif<0?'bajó '+(-dif):'se mantuvo'} (escala 1 a 4).`}))})}
   const t=el('table',{class:'t'});t.append(el('tr',{},...['Código','Actividades','Nivel promedio','Apoyos por pregunta','Última vez',''].map(h=>el('th',{text:h}))));
   codes.forEach(c=>{const m=ALL.filter(x=>(x.data||{}).code===c);const lv=m.flatMap(x=>(x.data||{}).levels||[]);const its=m.flatMap(x=>(x.data||{}).items||[]);const hp=its.length?Math.round(its.reduce((a,i)=>a+(i.hints||0)+(i.reform||0),0)/its.length*10)/10:'—';const last=m.map(x=>new Date(x.date)).sort((a,b)=>b-a)[0];
-    t.append(el('tr',{},el('td',{text:c}),el('td',{text:m.length}),el('td',{text:avg(lv)===''?'—':avg(lv)}),el('td',{text:hp}),el('td',{text:last?last.toLocaleDateString('es-CL'):'—'}),el('td',{},el('button',{text:'Ver',disabled:!m.length,onclick:()=>segDetail(c)}))))});L.append(t)});
+    t.append(el('tr',{},el('td',{text:c}),el('td',{text:m.length}),el('td',{text:avg(lv)===''?'—':avg(lv)}),el('td',{text:hp}),el('td',{text:last?last.toLocaleDateString('es-CL'):'—'}),el('td',{},el('button',{text:'Ver',disabled:!m.length,onclick:()=>segDetail(c)}))))});L.append(t)}
 function segDetail(code){const box=$('segDetail');box.hidden=false;box.textContent='';
   const m=ALL.filter(x=>(x.data||{}).code===code).sort((a,b)=>new Date(a.date)-new Date(b.date));
   box.append(el('h2',{text:'Trayectoria de '+code}));
@@ -1478,6 +1546,62 @@ async function shareCourse(c){const sid=scriptId(db.t.url);const body=el('div',{
   if(r==='copy'){try{await navigator.clipboard.writeText(link);toast('Enlace copiado.')}catch(e){inp.select()}}
   if(r==='print')printNodes([el('div',{style:'text-align:center;padding:30px'},el('h2',{text:'Practiquemos en casa con Robi · '+c.name}),(()=>{const d=el('div',{style:'width:300px;margin:0 auto'});d.innerHTML=qrSvg(link);return d})(),el('p',{text:'Escanee el código con el celular y elija «Soy apoderado/a».'}),(c.topics||[]).length?el('p',{text:'Temas sugeridos: '+c.topics.join(', ')}):'')],'Apoderados '+c.name)}
 
+
+/* ----- datos de demostración ----- */
+const DEMO={course:{id:'demo-c1',name:'Curso demo · 1.º Medio',level:'1M',demo:true,synced:true,topics:['Circuitos eléctricos','Programación con Arduino'],
+  students:[['DEMO-01'],['DEMO-02'],['DEMO-03','cea'],['DEMO-04'],['DEMO-05','general','ht'],['DEMO-06','dislexia'],['DEMO-07'],['DEMO-08']].map(([c,p,l],i)=>({code:c,profile:p||'general',lang:l||'',emoji:ANIMALS[i%ANIMALS.length]}))},
+ acts:[{id:'demo-a1',title:'Circuitos eléctricos: serie y paralelo',subject:'Tecnología',level:'1M',mode:'evaluar',oa:'OA (ejemplo) · Tecnología 1.º medio: circuitos eléctricos',date:'2026-11-20T15:00:00Z',
+   questions:[{q:'¿Qué diferencia hay entre un circuito en serie y uno en paralelo?',c:'En serie la corriente tiene un solo camino; en paralelo, varios'},{q:'Si se quema una ampolleta en un circuito en serie, ¿qué pasa con las demás?',c:'Se apagan todas porque se abre el circuito'},{q:'¿Por qué en las casas se usan circuitos en paralelo?',c:'Cada aparato funciona de forma independiente y recibe el mismo voltaje'}]},
+  {id:'demo-a2',title:'Circuitos: repaso',subject:'Tecnología',level:'1M',mode:'evaluar',oa:'OA (ejemplo) · Tecnología 1.º medio: circuitos eléctricos',date:'2026-12-02T15:00:00Z',ticket:true,
+   questions:[{q:'Dibuja o explica un circuito en paralelo con dos ampolletas.',c:'Dos ramas independientes conectadas a la misma fuente'},{q:'¿Qué pasa con el brillo al agregar ampolletas en serie?',c:'Disminuye porque aumenta la resistencia'}]},
+  {id:'demo-a3',title:'Mi semáforo con Arduino',subject:'Tecnología',level:'1M',mode:'proyecto',goal:'Que explique el circuito, el código y sus decisiones',date:'2026-12-04T15:00:00Z',questions:[]}]};
+const DEMO_ANS={
+ 'demo-a1':[[['En serie va todo por un solo camino y en paralelo hay varios caminos',4],['En paralelo cada cosa tiene su cable',3],['En serie es más fuerte',2],['No sé, creo que son iguales',1]],
+   [['Se apagan todas porque se corta el camino de la corriente',4],['Se apagan las otras',3],['Las demás brillan más',1],['Sigue igual',1]],
+   [['Para que si se apaga una cosa las otras sigan funcionando',4],['Porque es más seguro',2],['Para que llegue la misma energía a cada enchufe',3],['Porque es más barato',1]]],
+ 'demo-a2':[[['Puse dos ampolletas en ramas separadas conectadas a la pila',4],['[dibujo] dos ampolletas conectadas a la misma pila en ramas distintas',4],['Las conecté una al lado de la otra',2]],
+   [['Brillan menos porque hay más resistencia',4],['Brillan menos',3],['Brillan más',1]]],
+ 'demo-a3':[[['[foto] protoboard con tres LED rojo, amarillo y verde conectados a un Arduino',3]],[['Cada LED tiene una resistencia para que no se queme',4],['Puse resistencias porque el profe dijo',2]],[['En el código uso delay para cambiar las luces cada cierto tiempo',3],['Copié el código de internet y le cambié los tiempos',2]]]};
+const ES_HT={'Se apagan todas porque se corta el camino de la corriente':'Tout lòt yo etenn paske kouran an pa ka pase ankò'};
+function demoRows(){const g=db.demoGrades||{},rows=[];let seed=7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+  DEMO.acts.forEach(a=>{DEMO.course.students.forEach((s,si)=>{if(a.id==='demo-a3'&&si>5)return;
+    const qs=a.mode==='proyecto'?[{q:'¿Cómo funciona tu semáforo?'},{q:'¿Para qué sirven las resistencias?'},{q:'¿Cómo hiciste el código?'}]:a.questions;
+    const items=qs.map((q,k)=>{const pool=DEMO_ANS[a.id][k];let idx=Math.floor(rnd()*pool.length);if(a.id==='demo-a2'&&idx>0&&rnd()<.4)idx=0;const[ans,lv]=pool[idx];
+      const it={q:q.q,c:q.c||'',answer:ans,hints:lv<=2?Math.floor(rnd()*3):0,reform:lv===1?1:0,_lv:String(lv)};if(s.lang==='ht'){it.answerEs=ans;it.answer=ES_HT[ans]||('(kreyòl) '+ans)}return it});
+    const sid='demo-'+a.id+'-'+s.code;const lv=items.map(i=>i._lv);items.forEach(i=>delete i._lv);const gr=g[sid];const levels=gr?gr.levels:lv;const score=gr?gr.score:levels.map(Number).reduce((p,q)=>p+q,0);
+    const d={sessionId:sid,activityId:a.id,title:a.title,subject:a.subject,level:lvl(a.level).name,mode:a.mode,kind:a.mode,oa:a.oa||'',code:s.code,profile:s.profile==='general'?'':PROFILES[s.profile].name,lang:s.lang||'es',withParent:false,items,levels,
+      summary:{logros:'Explica con sus palabras la idea principal.',practicar:'Precisar el vocabulario técnico (corriente, resistencia).'}};
+    rows.push({date:new Date(new Date(a.date).getTime()+si*240000).toISOString(),sessionId:sid,score,reviewed:true,comment:gr?gr.comment:'',data:d})})});return rows}
+function demoLive(a){const codes=(DEMO.course.students).map(s=>s.code);const t=Math.floor(Date.now()/8000);
+  return codes.slice(0,7).map((c,i)=>{const n=((t+i*3)%5);return{sessionId:'live-'+c,code:c,done:Math.min(n,(a.questions||[]).length||3),total:(a.questions||[]).length||3,hints:i===2?3:i%2,status:n>=4?'terminó':'respondiendo',t:Date.now()-(i===6?400000:0)}})}
+function demoLoaded(){return db.courses.some(c=>c.id==='demo-c1')}
+$('demoBtn').addEventListener('click',async()=>{
+  if(demoLoaded()){if(await modal({title:'Quitar los datos de demostración',body:el('p',{text:'Se quitan el curso y las actividades de ejemplo de este dispositivo. Sus datos reales no se tocan.'}),buttons:[{label:'Cancelar',value:false},{label:'Quitar',value:true,warn:true}]})){db.courses=db.courses.filter(c=>!c.demo);db.acts=db.acts.filter(a=>!String(a.id).startsWith('demo-'));delete db.demoGrades;save();renderActs();toast('Datos de demostración quitados.')}return}
+  const ok=await modal({title:'🎬 Datos de demostración',body:el('div',{},el('p',{text:'Carga un curso de ejemplo (8 estudiantes con códigos DEMO), tres actividades y resultados ficticios, para mostrar Robi Escuela en una presentación sin usar datos reales.'}),el('p',{class:'muted',text:'Podrá ver Resultados con gráficos, En vivo, Errores frecuentes (usa la IA), informes, Seguimiento por OA y el enlace para la familia. Nada se envía a su planilla.'})),buttons:[{label:'Cancelar',value:false},{label:'Cargar demostración',value:true,pri:true}]});
+  if(!ok)return;db.courses.push(JSON.parse(JSON.stringify(DEMO.course)));DEMO.acts.forEach(a=>{const c={...JSON.parse(JSON.stringify(a)),courseId:'demo-c1',course:DEMO.course.name,codes:DEMO.course.students.map(s=>({...s})),visual:'auto',media:'on',turns:4,synced:false,demo:true};c.codesText=codesText(c.codes);db.acts.push(c)});save();renderActs();
+  toast('Listo: vaya a Resultados y elija «Circuitos eléctricos».')});
+/* ----- carta para familias y privacidad ----- */
+$('consentBtn').addEventListener('click',()=>{const esc2=s=>s||'________________';const sch=db.t.school,tn=db.t.name;
+  const p=(...x)=>el('p',{},...x);
+  printNodes([el('div',{},el('h2',{text:'Uso de Robi Escuela en clases · Información y consentimiento'}),el('p',{class:'note',text:(sch||'')+(sch?' · ':'')+new Date().toLocaleDateString('es-CL')}),
+    p('Estimada familia:'),
+    p(`En ${esc2(sch)} usaremos Robi Escuela, un asistente con inteligencia artificial que conversa con los estudiantes para practicar y para responder evaluaciones orales. Su hijo o hija responde por voz, escribiendo, dibujando o con una foto de su trabajo.`),
+    el('h3',{text:'Cómo cuidamos sus datos'}),
+    el('ul',{},...['Cada estudiante usa un código, nunca su nombre. No necesita crear cuentas ni dar su correo.','A la inteligencia artificial (Gemini, de Google) solo se envían las preguntas y las respuestas del estudiante: nunca su nombre, su código ni información de salud o apoyos.','No se graba la voz: solo se guarda el texto de la respuesta.','Los resultados quedan en la planilla de Google del profesor o profesora y en una carpeta de su Google Drive (dibujos y fotos). Solo el equipo docente tiene acceso.','La IA no pone notas: los niveles y la retroalimentación los decide el o la docente.','Puede pedir en cualquier momento ver o eliminar las respuestas de su hijo o hija.'].map(x=>el('li',{text:x}))),
+    p(`Docente responsable: ${esc2(tn)}`),
+    el('div',{style:'border-top:1px dashed #999;margin-top:22px;padding-top:12px'},el('h3',{text:'Autorización (devolver firmada)'}),
+      p('Nombre del o la estudiante: ____________________________________   Curso: ________'),
+      p('☐ Autorizo   ☐ No autorizo   que mi hijo o hija use Robi Escuela en las actividades escolares, en las condiciones descritas.'),
+      p('Nombre del apoderado/a: ____________________________________'),
+      el('div',{class:'sign'},el('div',{text:'Firma apoderado/a'}),el('div',{text:'Fecha'}))),
+    el('p',{class:'note',text:'Si no autoriza, su hijo o hija realizará una actividad equivalente sin inteligencia artificial.'}))],'Carta consentimiento Robi Escuela')});
+$('privLink').addEventListener('click',e=>{e.preventDefault();modal({title:'Privacidad y uso de datos',body:el('div',{},...[
+  ['Sin cuentas ni nombres','Los estudiantes entran con un código que asigna el docente. Robi no pide nombres, correos ni teléfonos.'],
+  ['Qué recibe la IA','Solo la pregunta, la respuesta y el apoyo pedagógico que necesita (por ejemplo, lenguaje más simple). Nunca el código ni el diagnóstico.'],
+  ['Dónde quedan los datos','En la planilla de Google y en el Drive del propio docente. Robi Escuela no tiene un servidor propio que guarde respuestas.'],
+  ['Voz','El reconocimiento de voz lo hace el navegador; no se graban audios.'],
+  ['Decisiones','La IA propone y conversa; los niveles, notas y decisiones son siempre del docente.'],
+  ['Familias','Se recomienda informar y pedir autorización a las familias (el docente puede imprimir la carta desde Cursos).']].map(([h,t])=>el('p',{},el('b',{text:h+'. '}),t))),buttons:[{label:'Entendido',value:true,pri:true}]})});
 /* ----- ajustes ----- */
 const GS=$('gsCode').textContent;
 function fillSettings(){$('tName').value=db.t.name||'';$('tSchool').value=db.t.school||'';$('tPin').value=db.t.pin||'';$('tUrl').value=db.t.url||'';$('tKey').value=db.t.key||'';$('tGkey').value=db.t.gkey||'';
@@ -1539,6 +1663,8 @@ function renderHist(){const L=$('pHist');L.textContent='';const k=curKid();const
 
 /* =================== INICIO Y RUTAS =================== */
 $('goTeacher').addEventListener('click',openTeacher);
+function applyTheme(){document.body.classList.toggle('holo',db.theme==='holo');document.querySelectorAll('.themeBtn').forEach(b=>b.textContent=db.theme==='holo'?'Tema claro':'Tema holograma');const m=document.querySelector('meta[name=theme-color]');if(m)m.content=db.theme==='holo'?'#040a12':'#8ed8c4'}
+document.querySelectorAll('.themeBtn').forEach(b=>b.addEventListener('click',()=>{db.theme=db.theme==='holo'?'':'holo';save();applyTheme()}));applyTheme();
 try{$('heroFace').innerHTML=FACE_SVG.replace(/id="/g,'id="h_').replace(/url\(#/g,'url(#h_').replace(/href="#/g,'href="#h_')}catch(e){}
 const EMO=/^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*\uFE0F?)\s*/u;
 function decoBtns(){if(document.body.classList.contains('kid'))return;document.querySelectorAll('button').forEach(b=>{if(b.closest('#stu'))return;const n=b.firstChild;if(!n||n.nodeType!==3)return;const m=n.textContent.match(EMO);if(!m||m[0].length===n.textContent.length)return;n.textContent=n.textContent.slice(m[0].length);b.prepend(el('span',{class:'bi','aria-hidden':'true',text:m[1]}))})}

@@ -40,6 +40,12 @@ La interfaz cambia según la edad:
 - **Voz natural en criollo haitiano** generada con Gemini (si falla, Robi usa la voz del navegador).
 - **Primeros pasos y 📘 Guía para colegas:** una lista que marca su avance y una guía imprimible para que otros profesores lo instalen solos.
 
+- **🎬 Datos de demostración:** un curso y tres actividades de ejemplo con resultados ficticios, para presentar Robi Escuela sin usar datos reales (Actividades → Datos de demostración; se quitan con el mismo botón).
+- **📄 Carta para familias:** en Cursos, una carta de información y autorización lista para imprimir, con el nombre de su colegio.
+- **Privacidad y uso de datos:** explicación breve al pie de la página de inicio.
+- **Tema Holograma:** botón «Tema» en el inicio y en el panel docente: interfaz oscura tipo HUD de ciencia ficción, con anillos animados alrededor de Robi. Se guarda en cada dispositivo y respeta la opción «Menos movimiento».
+- **Más estable con muchos estudiantes:** si Gemini está ocupado o llega al límite por minuto, Robi espera y reintenta solo.
+
 > Las funciones de clave docente y voz haitiana requieren el código de Apps Script de esta versión (actualícelo e implemente una **Nueva versión**).
 
 > **Si ya tenía la versión 1:** copie el código nuevo (Ajustes y guía → Copiar el código), péguelo en Apps Script reemplazando el anterior, conserve sus claves y vaya a **Implementar → Gestionar implementaciones → Editar → Versión: Nueva versión**. Google le pedirá un permiso nuevo para Drive: sirve para guardar los dibujos y fotos de los estudiantes.
