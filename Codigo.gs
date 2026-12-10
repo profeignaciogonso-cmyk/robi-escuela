@@ -326,3 +326,7 @@ function imagen_(b) {
   const d = img.inlineData || img.inline_data;
   return { ok: true, image: 'data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data };
 }
+
+// Ejecute esta función una vez desde el editor (botón «Ejecutar») para dar los permisos
+// de correo, Drive y Hojas de cálculo que usa el ingreso con correo.
+function autorizar() { MailApp.getRemainingDailyQuota(); DriveApp.getRootFolder(); SpreadsheetApp.getActiveSpreadsheet(); }
