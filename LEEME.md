@@ -133,3 +133,17 @@ Los dibujos y fotos de los estudiantes se guardan en la carpeta **Robi Escuela -
 - **No aparecen imágenes:** su clave de Gemini puede no tener acceso al modelo de imágenes (`gemini-3.1-flash-image`). En ese caso Robi muestra la descripción del dibujo. También puede desactivar las imágenes en la actividad.
 - **Robi no escucha:** el reconocimiento de voz funciona mejor en Chrome o Edge. El estudiante siempre puede escribir o tocar opciones.
 - **Sin internet al terminar:** las respuestas quedan guardadas en el dispositivo y se envían solas cuando vuelve la conexión.
+
+## Respaldo de IA gratuito (opcional)
+
+Si la cuota diaria de Gemini se agota, Robi pasa solo a Groq, luego a Cerebras y luego a Mistral (solo texto; las imágenes y la voz siguen con Gemini).
+
+1. Cree una clave gratuita en cada servicio que quiera usar:
+   - Groq: https://console.groq.com/keys
+   - Cerebras: https://cloud.cerebras.ai (sección API Keys)
+   - Mistral: https://console.mistral.ai/api-keys
+2. En Apps Script, pegue cada clave en `CLAVE_GROQ`, `CLAVE_CEREBRAS` y `CLAVE_MISTRAL`. Las que deje sin completar se saltan.
+3. Guarde y ejecute la función `probarIA` para comprobar cuáles responden (resultado en «Registro de ejecución»).
+4. Implementar → Gestionar implementaciones → Editar → Versión nueva → Implementar.
+
+Los estudiantes ven el aviso de no escribir datos personales bajo el cuadro de respuesta.

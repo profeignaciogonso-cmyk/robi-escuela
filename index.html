@@ -498,6 +498,7 @@ body.holo #stu.a11y-calm .spin1,body.holo #stu.a11y-calm .spin2,body.holo #stu.a
       <div id="opts"></div>
       <div id="ctrl"></div>
       <div id="typedRow"><input id="typed" placeholder="También puedes escribir aquí" aria-label="Escribe tu respuesta"><button id="typedSend" class="pri">Enviar</button></div>
+      <p id="privNote" class="muted" style="font-size:.8em;text-align:center;margin:6px 0 0">🔒 No escribas tu nombre, tu RUT, tu dirección ni otros datos personales. Robi no los necesita.</p>
     </div>
     <div id="vis"></div>
     <div id="chat" aria-live="polite"></div>
@@ -552,7 +553,18 @@ const MAX_IA_POR_10_MIN = 600; // límite de seguridad para que nadie abuse de s
 // Ingreso con correo (modo central): los profesores entran con su correo y un código,
 // y este script les crea su propia planilla en su Drive, compartida con ellos.
 const DOMINIOS_PERMITIDOS = ''; // ej. 'blestgana.cl' para aceptar solo correos del colegio; vacío = cualquier correo
-const LIMITE_IA_PROFESOR_DIA = 800; // consultas de IA por profesor al día (se puede cambiar en el panel de administración)
+const LIMITE_IA_PROFESOR_DIA = 2000; // consultas de IA por profesor al día (se puede cambiar en el panel de administración)
+
+// Respaldos gratuitos (opcionales): si Gemini se agota, Robi usa el siguiente que tenga clave.
+// Solo para texto (preguntas, actividades, retroalimentación). Imágenes y voz siguen con Gemini.
+const CLAVE_GROQ     = 'PEGUE_AQUI_SU_CLAVE_DE_GROQ';     // https://console.groq.com/keys
+const CLAVE_CEREBRAS = 'PEGUE_AQUI_SU_CLAVE_DE_CEREBRAS'; // https://cloud.cerebras.ai  (API Keys)
+const CLAVE_MISTRAL  = 'PEGUE_AQUI_SU_CLAVE_DE_MISTRAL';  // https://console.mistral.ai/api-keys
+const RESPALDOS = [
+  { nombre: 'Groq',     url: 'https://api.groq.com/openai/v1/chat/completions', clave: CLAVE_GROQ,     modelo: 'llama-3.3-70b-versatile' },
+  { nombre: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions',     clave: CLAVE_CEREBRAS, modelo: 'gpt-oss-120b' },
+  { nombre: 'Mistral',  url: 'https://api.mistral.ai/v1/chat/completions',      clave: CLAVE_MISTRAL,  modelo: 'mistral-small-latest' }
+];
 
 const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un colegio de Chile (desde prekínder hasta 4.º medio). ' +
   'Responde siempre en español de Chile, con lenguaje respetuoso y apropiado para niños y adolescentes. ' +
@@ -560,7 +572,7 @@ const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un cole
 
 function doGet(e) {
   const p = (e &amp;&amp; e.parameter) || {};
-  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0, imagenes: PERMITIR_IMAGENES, v2: true, central: true });
+  if (p.action === 'ping') return out_({ ok: true, app: 'robi-escuela', v: 1, ia: CLAVE_GEMINI.indexOf('PEGUE') !== 0 || RESPALDOS.some(R => R.clave.indexOf('PEGUE') !== 0), imagenes: PERMITIR_IMAGENES, v2: true, central: true });
   if (p.action === 'course') { ssDe_('cur', p.id); const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
   if (p.action === 'activity') { ssDe_('act', p.id); const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
   if (!claveOk_(p.key)) return out_({ ok: false, error: 'clave' });
@@ -852,9 +864,56 @@ function ia_(b) {
   const cuerpo = { contents: [{ role: 'user', parts: partes }],
     generationConfig: { temperature: 0.6 } };
   if (b.json) cuerpo.generationConfig.responseMimeType = 'application/json';
-  const j = gemini_(MODELO_TEXTO, cuerpo);
-  const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-  return { ok: true, text: t.map(p => p.text || '').join('') };
+  const cache = CacheService.getScriptCache();
+  let errGem = null;
+  if (CLAVE_GEMINI.indexOf('PEGUE') !== 0 &amp;&amp; !cache.get('gemini-agotado')) {
+    try {
+      const j = gemini_(MODELO_TEXTO, cuerpo);
+      const t = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+      return { ok: true, text: t.map(p => p.text || '').join('') };
+    } catch (e) {
+      errGem = e;
+      if (/quota|exhaust|429|rate/i.test(String(e.message))) cache.put('gemini-agotado', '1', 900); // 15 min sin intentar Gemini
+    }
+  }
+  // Respaldos (solo texto: las fotos adjuntas no se envían a ellos)
+  const texto = REGLAS_IA + String(b.prompt || '').slice(0, 12000) + (b.json ? '\n\nResponde solo con JSON válido.' : '');
+  for (let i = 0; i &lt; RESPALDOS.length; i++) {
+    const R = RESPALDOS[i];
+    if (!R.clave || R.clave.indexOf('PEGUE') === 0 || cache.get('agotado-' + R.nombre)) continue;
+    try {
+      const t = openaiCompat_(R, texto, !!b.json);
+      if (t) return { ok: true, text: t, via: R.nombre };
+    } catch (e) {
+      if (/429|quota|rate|limit/i.test(String(e.message))) cache.put('agotado-' + R.nombre, '1', 600);
+    }
+  }
+  if (errGem) throw errGem;
+  if (CLAVE_GEMINI.indexOf('PEGUE') === 0 &amp;&amp; !RESPALDOS.some(R => R.clave.indexOf('PEGUE') !== 0)) throw new Error('Falta la clave de Gemini en el script');
+  return { ok: false, error: 'limite' }; // todos los servicios agotados por ahora
+}
+
+function openaiCompat_(R, texto, json) {
+  const cuerpo = { model: R.modelo, temperature: 0.6, messages: [{ role: 'user', content: texto }] };
+  if (json) cuerpo.response_format = { type: 'json_object' };
+  const r = UrlFetchApp.fetch(R.url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + R.clave }, payload: JSON.stringify(cuerpo) });
+  const code = r.getResponseCode();
+  if (code !== 200) throw new Error(R.nombre + ' ' + code + ': ' + r.getContentText().slice(0, 200));
+  const j = JSON.parse(r.getContentText());
+  return String(((((j.choices || [])[0]) || {}).message || {}).content || '');
+}
+
+// Ejecute esta función desde el editor para comprobar qué servicios de IA responden.
+function probarIA() {
+  const out = [];
+  try { gemini_(MODELO_TEXTO, { contents: [{ role: 'user', parts: [{ text: 'Di solo: ok' }] }] }); out.push('Gemini: OK'); } catch (e) { out.push('Gemini: ' + e.message); }
+  RESPALDOS.forEach(R => {
+    if (!R.clave || R.clave.indexOf('PEGUE') === 0) { out.push(R.nombre + ': sin clave'); return; }
+    try { openaiCompat_(R, 'Di solo: ok', false); out.push(R.nombre + ': OK'); } catch (e) { out.push(R.nombre + ': ' + e.message); }
+  });
+  Logger.log(out.join('\n'));
+  return out;
 }
 
 function imagen_(b) {
