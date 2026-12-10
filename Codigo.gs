@@ -35,6 +35,7 @@ const MAX_IA_POR_10_MIN = 600; // límite de seguridad para que nadie abuse de s
 // Ingreso con correo (modo central): los profesores entran con su correo y un código,
 // y este script les crea su propia planilla en su Drive, compartida con ellos.
 const DOMINIOS_PERMITIDOS = ''; // ej. 'blestgana.cl' para aceptar solo correos del colegio; vacío = cualquier correo
+const LIMITE_IA_PROFESOR_DIA = 800; // consultas de IA por profesor al día (se puede cambiar en el panel de administración)
 
 const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un colegio de Chile (desde prekínder hasta 4.º medio). ' +
   'Responde siempre en español de Chile, con lenguaje respetuoso y apropiado para niños y adolescentes. ' +
@@ -63,6 +64,21 @@ function doPost(e) {
       case 'image': return out_(imagen_(b));
       case 'progress': return out_(progreso_(b));
       case 'tts': return out_(voz_(b));
+      case 'whoami': return out_(quienSoy_(b));
+      case 'prefs': return out_(guardarPrefs_(b));
+      case 'logoutAll': return out_(cerrarTodas_(b));
+      case 'libList': return out_(bibLista_(b));
+      case 'libPublish': return out_(bibPublicar_(b));
+      case 'libRemove': return out_(bibQuitar_(b));
+      case 'shareCourse': return out_(compartirCurso_(b));
+      case 'unshareCourse': return out_(dejarCompartir_(b));
+      case 'sharedCourses': return out_(cursosCompartidos_(b));
+      case 'sharedResults': return out_(resultadosCompartidos_(b));
+      case 'migrar': return out_(migrar_(b));
+      case 'adminList': return out_(adminLista_(b));
+      case 'adminSet': return out_(adminAjustes_(b));
+      case 'adminBlock': return out_(adminBloquear_(b));
+      case 'adminLogoutAll': return out_(adminCerrar_(b));
       case 'login': return out_(enviarCodigo_(b));
       case 'verify': return out_(verificarCodigo_(b));
       case 'logout': if (String(b.key || '').indexOf('t-') === 0) props_().deleteProperty('tok:' + b.key); return out_({ ok: true });
@@ -86,6 +102,7 @@ function claveOk_(k) {
   if (k === claveDocente_()) { SS_ = null; return true; }
   if (k.indexOf('t-') === 0) {
     const email = props_().getProperty('tok:' + k); if (!email) return false;
+    if (meta_(email).blocked) return false;
     const id = props_().getProperty('prof:' + email); const ss = id && abrirSS_(id);
     if (!ss) return false; SS_ = ss; return true;
   }
@@ -95,9 +112,11 @@ function ssDe_(tipo, id) { const sid = id && props_().getProperty(tipo + ':' + i
 function enviarCodigo_(b) {
   const email = String(b.email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'correo' };
-  if (DOMINIOS_PERMITIDOS) {
+  const dominios = props_().getProperty('dominios') !== null ? props_().getProperty('dominios') : DOMINIOS_PERMITIDOS;
+  if (meta_(email).blocked) return { ok: false, error: 'bloqueado' };
+  if (dominios) {
     const dom = email.split('@')[1];
-    if (DOMINIOS_PERMITIDOS.split(',').map(s => s.trim().toLowerCase()).indexOf(dom) < 0) return { ok: false, error: 'dominio' };
+    if (dominios.split(',').map(s => s.trim().toLowerCase()).indexOf(dom) < 0) return { ok: false, error: 'dominio' };
   }
   const c = CacheService.getScriptCache();
   const n = Number(c.get('envios-' + email) || 0); if (n >= 5) return { ok: false, error: 'muchos' };
@@ -128,7 +147,9 @@ function verificarCodigo_(b) {
       SS_ = ss; hoja_('Resultados', ENC_RES); hoja_('Actividades', ENC_ACT); hoja_('Cursos', ENC_CUR);
       const h1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (h1) ss.deleteSheet(h1);
       props_().setProperty('prof:' + email, id);
+      props_().setProperty('sse:' + id, email);
     }
+    const m = meta_(email); if (!m.created) m.created = new Date().toISOString(); m.lastLogin = new Date().toISOString(); setMeta_(email, m);
     const token = 't-' + Utilities.getUuid().replace(/-/g, '');
     props_().setProperty('tok:' + token, email);
     return { ok: true, token: token, email: email, sheetUrl: ss.getUrl(), nueva: nueva };
@@ -143,6 +164,7 @@ function cambiarClave_(nueva) {
 
 function voz_(b) {
   if (!limite_()) return { ok: false, error: 'limite' };
+  const u = usoIA_(b); if (u) return u;
   const texto = String(b.text || '').slice(0, 600);
   const c = CacheService.getScriptCache(), k = 'voz-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, (b.lang || '') + texto));
   const guardado = c.get(k); if (guardado) return JSON.parse(guardado);
@@ -184,6 +206,7 @@ function guardarResultado_(b) {
     h.appendRow([new Date(), r.sessionId || '', r.activityId || '', r.title || '', r.subject || '', r.level || '', r.mode || '',
       String(r.code || '').slice(0, 20), r.profile || '', r.withParent ? 'Sí' : 'No', (r.items || []).filter(i => i.answer).length, '', 'No', '', datos]);
   } finally { lock.releaseLock(); }
+  try { avisoCursoCompleto_(r.activityId); } catch (e) {}
   return { ok: true };
 }
 
@@ -199,6 +222,7 @@ function leerResultados_(actividad) {
 
 function guardarActividad_(a) {
   if (SS_ && a && a.id) props_().setProperty('act:' + a.id, SS_.getId());
+  if (a && a.id) props_().setProperty('acte:' + a.id, SS_ ? (props_().getProperty('sse:' + SS_.getId()) || '') : 'admin');
   const h = hoja_('Actividades', ENC_ACT);
   const datos = JSON.stringify(a).slice(0, 49000);
   const n = h.getLastRow();
@@ -305,6 +329,7 @@ function gemini_(modelo, cuerpo) {
 
 function ia_(b) {
   if (!limite_()) return { ok: false, error: 'limite' };
+  const u = usoIA_(b); if (u) return u;
   const partes = [{ text: REGLAS_IA + String(b.prompt || '').slice(0, 12000) }];
   (b.images || []).slice(0, 2).forEach(im => { const m = String(im || '').match(/^data:(image\/[a-z+]+);base64,(.+)$/); if (m) partes.push({ inlineData: { mimeType: m[1], data: m[2] } }); });
   const cuerpo = { contents: [{ role: 'user', parts: partes }],
@@ -318,6 +343,7 @@ function ia_(b) {
 function imagen_(b) {
   if (!PERMITIR_IMAGENES) return { ok: false, error: 'imagenes desactivadas' };
   if (!limite_()) return { ok: false, error: 'limite' };
+  const u = usoIA_(b); if (u) return u;
   const prompt = 'Ilustración educativa, clara y amigable, apta para niños, estilo dibujo plano, fondo claro, sin texto escrito, sin personas reales ni marcas: ' + String(b.prompt || '').slice(0, 600);
   const j = gemini_(MODELO_IMAGEN, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'] } });
   const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
@@ -329,4 +355,191 @@ function imagen_(b) {
 
 // Ejecute esta función una vez desde el editor (botón «Ejecutar») para dar los permisos
 // de correo, Drive y Hojas de cálculo que usa el ingreso con correo.
-function autorizar() { MailApp.getRemainingDailyQuota(); DriveApp.getRootFolder(); SpreadsheetApp.getActiveSpreadsheet(); }
+function autorizar() {
+  MailApp.getRemainingDailyQuota(); DriveApp.getRootFolder(); SpreadsheetApp.getActiveSpreadsheet(); Session.getEffectiveUser().getEmail();
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'resumenSemanal'))
+    ScriptApp.newTrigger('resumenSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(17).create();
+}
+
+
+// ================= Administración, biblioteca, cursos compartidos y correos =================
+function meta_(email) { try { return JSON.parse(props_().getProperty('meta:' + email) || '{}'); } catch (e) { return {}; } }
+function setMeta_(email, m) { props_().setProperty('meta:' + email, JSON.stringify(m)); }
+function emailDeClave_(k) {
+  if (!k) return '';
+  k = String(k);
+  if (k === claveDocente_()) return 'admin';
+  if (k.indexOf('t-') === 0) return props_().getProperty('tok:' + k) || '';
+  return '';
+}
+function duenoEmail_() { try { return String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) { return ''; } }
+function esAdmin_(k) { const e = emailDeClave_(k); return e === 'admin' || (!!e && e === duenoEmail_()); }
+function hoy_() { return Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd'); }
+function limiteDia_() { const v = Number(props_().getProperty('limiteDia')); return v > 0 ? v : LIMITE_IA_PROFESOR_DIA; }
+function usoIA_(b) {
+  let email = b.tk ? emailDeClave_(b.tk) : '';
+  if (!email && b.act) email = props_().getProperty('acte:' + b.act) || '';
+  if (!email || email === 'admin' || email === duenoEmail_()) return null;
+  if (meta_(email).blocked) return { ok: false, error: 'bloqueado' };
+  const k = 'uso:' + hoy_() + ':' + email; const n = Number(props_().getProperty(k) || 0);
+  if (n >= limiteDia_()) return { ok: false, error: 'limite_prof' };
+  props_().setProperty(k, String(n + 1));
+  return null;
+}
+function quienSoy_(b) {
+  const email = emailDeClave_(b.key); if (!email) return { ok: false, error: 'clave' };
+  const m = email === 'admin' ? {} : meta_(email);
+  return { ok: true, email: email, admin: esAdmin_(b.key), prefs: { weekly: m.weekly !== false, notifyDone: m.notifyDone !== false }, usoHoy: Number(props_().getProperty('uso:' + hoy_() + ':' + email) || 0), limite: limiteDia_() };
+}
+function guardarPrefs_(b) {
+  const email = emailDeClave_(b.key); if (!email || email === 'admin') return { ok: false, error: 'clave' };
+  const m = meta_(email); if (b.weekly != null) m.weekly = !!b.weekly; if (b.notifyDone != null) m.notifyDone = !!b.notifyDone; setMeta_(email, m); return { ok: true };
+}
+function borrarTokens_(email) {
+  const all = props_().getProperties(); let n = 0;
+  Object.keys(all).forEach(k => { if (k.indexOf('tok:') === 0 && all[k] === email) { props_().deleteProperty(k); n++; } });
+  return n;
+}
+function cerrarTodas_(b) { const email = emailDeClave_(b.key); if (!email || email === 'admin') return { ok: false, error: 'clave' }; return { ok: true, cerradas: borrarTokens_(email) }; }
+
+// ----- biblioteca del colegio (en la planilla del administrador) -----
+const ENC_BIB = ['Fecha', 'ID', 'Título', 'Asignatura', 'Nivel', 'Modo', 'OA', 'Autor', 'Datos (no editar)'];
+function hojaBib_() { const prev = SS_; SS_ = null; const h = hoja_('Biblioteca', ENC_BIB); SS_ = prev; return h; }
+function bibLista_(b) {
+  if (!emailDeClave_(b.key)) return { ok: false, error: 'clave' };
+  const h = hojaBib_(); if (h.getLastRow() < 2) return { ok: true, rows: [] };
+  return { ok: true, rows: h.getRange(2, 1, h.getLastRow() - 1, ENC_BIB.length).getValues().map(x => { let d = null; try { d = JSON.parse(x[8]); } catch (e) {} return d && { date: x[0], id: x[1], author: x[7], activity: d }; }).filter(Boolean).reverse() };
+}
+function bibPublicar_(b) {
+  const email = emailDeClave_(b.key); if (!email || (email !== 'admin' && meta_(email).blocked)) return { ok: false, error: 'clave' };
+  const a = b.activity || {}; if (!a.id) return { ok: false, error: 'datos' };
+  const autor = String(b.author || (email === 'admin' ? 'Administrador' : email)).slice(0, 80);
+  const limpia = JSON.parse(JSON.stringify(a)); ['codes', 'codesText', 'courseId', 'course', 's', 'synced'].forEach(k => delete limpia[k]);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const h = hojaBib_(); const fila = [new Date(), 'bib-' + a.id, a.title || '', a.subject || '', a.level || '', a.mode || '', a.oa || '', autor, JSON.stringify(limpia).slice(0, 49000)];
+    const n = h.getLastRow(); const ids = n > 1 ? h.getRange(2, 2, n - 1, 1).getValues().map(x => x[0]) : [];
+    const i = ids.indexOf('bib-' + a.id);
+    if (i >= 0) h.getRange(i + 2, 1, 1, ENC_BIB.length).setValues([fila]); else h.appendRow(fila);
+    props_().setProperty('bibe:bib-' + a.id, email);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function bibQuitar_(b) {
+  const email = emailDeClave_(b.key); if (!email) return { ok: false, error: 'clave' };
+  const dueno = props_().getProperty('bibe:' + b.id);
+  if (dueno !== email && !esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const h = hojaBib_(); const n = h.getLastRow(); if (n < 2) return { ok: false };
+  const ids = h.getRange(2, 2, n - 1, 1).getValues().map(x => x[0]); const i = ids.indexOf(b.id);
+  if (i >= 0) h.deleteRow(i + 2); return { ok: true };
+}
+
+// ----- cursos compartidos entre docentes -----
+function compartidos_(email) { try { return JSON.parse(props_().getProperty('share:' + email) || '[]'); } catch (e) { return []; } }
+function compartirCurso_(b) {
+  const email = emailDeClave_(b.key); if (!email || !claveOk_(b.key)) return { ok: false, error: 'clave' };
+  const invitado = String(b.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(invitado)) return { ok: false, error: 'correo' };
+  const ss = SS_ || SpreadsheetApp.getActiveSpreadsheet();
+  const lista = compartidos_(invitado).filter(x => !(x.courseId === b.courseId && x.sheet === ss.getId()));
+  lista.push({ courseId: b.courseId, sheet: ss.getId(), name: String(b.name || '').slice(0, 60), owner: email === 'admin' ? duenoEmail_() : email });
+  props_().setProperty('share:' + invitado, JSON.stringify(lista));
+  try { MailApp.sendEmail({ to: invitado, name: 'Robi Escuela', subject: 'Le compartieron el curso ' + (b.name || '') + ' en Robi Escuela',
+    body: 'Hola:\n\n' + (email === 'admin' ? duenoEmail_() : email) + ' le compartió el curso «' + (b.name || '') + '» en Robi Escuela.\n\nEntre con este correo en «Soy profesor o profesora» y lo verá en la pestaña Seguimiento.\n\nRobi Escuela' }); } catch (e) {}
+  return { ok: true };
+}
+function dejarCompartir_(b) {
+  if (!claveOk_(b.key)) return { ok: false, error: 'clave' };
+  const ss = SS_ || SpreadsheetApp.getActiveSpreadsheet(); const invitado = String(b.email || '').toLowerCase();
+  props_().setProperty('share:' + invitado, JSON.stringify(compartidos_(invitado).filter(x => !(x.courseId === b.courseId && x.sheet === ss.getId()))));
+  return { ok: true };
+}
+function cursosCompartidos_(b) {
+  const email = emailDeClave_(b.key); if (!email || email === 'admin') return { ok: true, rows: [] };
+  if (meta_(email).blocked) return { ok: false, error: 'clave' };
+  const out = [];
+  compartidos_(email).forEach(x => { const ss = abrirSS_(x.sheet); if (!ss) return; SS_ = ss; const c = leerCursos_().find(y => y.id === x.courseId); if (c) out.push(Object.assign({}, c, { shared: true, owner: x.owner, sheet: x.sheet })); });
+  return { ok: true, rows: out };
+}
+function resultadosCompartidos_(b) {
+  const email = emailDeClave_(b.key); if (!email) return { ok: false, error: 'clave' };
+  const x = compartidos_(email).find(y => y.courseId === b.courseId); if (!x) return { ok: false, error: 'permiso' };
+  const ss = abrirSS_(x.sheet); if (!ss) return { ok: false, error: 'no encontrado' }; SS_ = ss;
+  const acts = leerActividades_().filter(a => a.courseId === b.courseId).map(a => a.id);
+  return { ok: true, rows: leerResultados_().filter(r => acts.indexOf(r.data && r.data.activityId) >= 0) };
+}
+
+// ----- traspasar los datos de esta planilla a la cuenta con correo del administrador -----
+function migrar_(b) {
+  if (String(b.ownerKey || '') !== claveDocente_()) return { ok: false, error: 'clave' };
+  if (!claveOk_(b.key) || !SS_) return { ok: false, error: 'clave' };
+  const destino = SS_, origen = SpreadsheetApp.getActiveSpreadsheet(); let n = 0;
+  [['Resultados', ENC_RES, 1], ['Actividades', ENC_ACT, 1], ['Cursos', ENC_CUR, 1]].forEach(([nombre, enc]) => {
+    const ho = origen.getSheetByName(nombre); if (!ho || ho.getLastRow() < 2) return;
+    SS_ = destino; const hd = hoja_(nombre, enc);
+    const ya = hd.getLastRow() > 1 ? hd.getRange(2, 2, hd.getLastRow() - 1, 1).getValues().map(x => x[0]) : [];
+    const filas = ho.getRange(2, 1, ho.getLastRow() - 1, enc.length).getValues().filter(f => ya.indexOf(f[1]) < 0);
+    if (filas.length) { hd.getRange(hd.getLastRow() + 1, 1, filas.length, enc.length).setValues(filas); n += filas.length; }
+    if (nombre === 'Actividades') filas.forEach(f => { props_().setProperty('act:' + f[1], destino.getId()); props_().setProperty('acte:' + f[1], props_().getProperty('sse:' + destino.getId()) || ''); });
+    if (nombre === 'Cursos') filas.forEach(f => props_().setProperty('cur:' + f[1], destino.getId()));
+  });
+  return { ok: true, filas: n };
+}
+
+// ----- panel de administración -----
+function adminLista_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const all = props_().getProperties(); const hoy = hoy_(); const rows = [];
+  Object.keys(all).filter(k => k.indexOf('prof:') === 0).forEach(k => {
+    const email = k.slice(5), m = meta_(email); let acts = 0, res = 0;
+    const ss = abrirSS_(all[k]); if (ss) { const a = ss.getSheetByName('Actividades'), r = ss.getSheetByName('Resultados'); acts = a ? Math.max(0, a.getLastRow() - 1) : 0; res = r ? Math.max(0, r.getLastRow() - 1) : 0; }
+    let semana = 0; for (let i = 0; i < 7; i++) { const d = Utilities.formatDate(new Date(Date.now() - i * 864e5), 'America/Santiago', 'yyyy-MM-dd'); semana += Number(all['uso:' + d + ':' + email] || 0); }
+    rows.push({ email: email, created: m.created || '', lastLogin: m.lastLogin || '', blocked: !!m.blocked, acts: acts, results: res, usoHoy: Number(all['uso:' + hoy + ':' + email] || 0), uso7: semana, sheetUrl: ss ? ss.getUrl() : '' });
+  });
+  const dom = all.dominios !== undefined ? all.dominios : DOMINIOS_PERMITIDOS;
+  return { ok: true, rows: rows, dominios: dom, limite: limiteDia_(), dueno: duenoEmail_() };
+}
+function adminAjustes_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  if (b.dominios != null) props_().setProperty('dominios', String(b.dominios).replace(/\s|@/g, '').toLowerCase());
+  if (b.limite != null && Number(b.limite) > 0) props_().setProperty('limiteDia', String(Math.round(Number(b.limite))));
+  return { ok: true };
+}
+function adminBloquear_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const email = String(b.email || '').toLowerCase(); const m = meta_(email); m.blocked = !!b.blocked; setMeta_(email, m);
+  if (m.blocked) borrarTokens_(email); return { ok: true };
+}
+function adminCerrar_(b) { if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' }; return { ok: true, cerradas: borrarTokens_(String(b.email || '').toLowerCase()) }; }
+
+// ----- correos automáticos -----
+function avisoCursoCompleto_(actId) {
+  const email = props_().getProperty('acte:' + actId); if (!email || email === 'admin') return;
+  const m = meta_(email); if (m.notifyDone === false || props_().getProperty('avisado:' + actId)) return;
+  const a = leerActividades_().find(x => x.id === actId); if (!a || !(a.codes || []).length) return;
+  const codigos = a.codes.map(c => c.code); const hechos = {};
+  leerResultados_(actId).forEach(r => { if (r.data && r.data.code) hechos[r.data.code] = 1; });
+  if (codigos.every(c => hechos[c])) {
+    props_().setProperty('avisado:' + actId, '1');
+    MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Todo el curso terminó: ' + (a.title || 'actividad'),
+      body: 'Hola:\n\nLos ' + codigos.length + ' estudiantes de «' + (a.course || 'su curso') + '» terminaron «' + (a.title || '') + '».\n\nRevise los resultados y los errores frecuentes en Robi Escuela → Resultados.\n\nRobi Escuela\n(Puede desactivar este aviso en Ajustes.)' });
+  }
+}
+function resumenSemanal() {
+  const all = props_().getProperties(); const desde = Date.now() - 7 * 864e5;
+  Object.keys(all).filter(k => k.indexOf('prof:') === 0).forEach(k => {
+    const email = k.slice(5), m = meta_(email); if (m.blocked || m.weekly === false) return;
+    const ss = abrirSS_(all[k]); if (!ss) return; SS_ = ss;
+    const res = leerResultados_().filter(r => new Date(r.date).getTime() >= desde); if (!res.length) return;
+    const acts = leerActividades_(); const porAct = {};
+    res.forEach(r => { const id = r.data.activityId; (porAct[id] = porAct[id] || []).push(r); });
+    let txt = 'Hola:\n\nEste es el resumen de Robi Escuela de los últimos 7 días.\n\n';
+    Object.keys(porAct).forEach(id => {
+      const a = acts.find(x => x.id === id) || {}; const rs = porAct[id]; const codigos = {}; rs.forEach(r => codigos[r.data.code] = 1);
+      const faltan = (a.codes || []).map(c => c.code).filter(c => !codigos[c]);
+      const sinRevisar = rs.filter(r => !r.reviewed).length;
+      txt += '• ' + (a.title || rs[0].data.title || 'Actividad') + (a.course ? ' (' + a.course + ')' : '') + ': ' + Object.keys(codigos).length + ' respondieron' + (faltan.length ? '; faltan ' + faltan.length + ' (' + faltan.slice(0, 12).join(', ') + (faltan.length > 12 ? '…' : '') + ')' : '') + (sinRevisar ? '; ' + sinRevisar + ' sin revisar' : '') + '.\n';
+    });
+    txt += '\nEn Robi Escuela → Resultados puede ver los errores frecuentes de cada actividad.\n\nRobi Escuela\n(Puede desactivar este resumen en Ajustes.)';
+    try { MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Resumen semanal de Robi Escuela', body: txt }); } catch (e) {}
+  });
+}

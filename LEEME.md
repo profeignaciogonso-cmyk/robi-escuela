@@ -21,6 +21,8 @@ Los profesores ya no necesitan configurar Google Sheets: en **Soy profesor o pro
 
 El servidor es el Apps Script de quien administra Robi Escuela en el colegio. Para aceptar solo correos del colegio, cambie en el código `DOMINIOS_PERMITIDOS = 'sucolegio.cl'`. La IA de todos los profesores usa la clave de Gemini de ese servidor: revise sus límites de uso.
 
+**Novedades:** pestaña **Biblioteca** (actividades compartidas entre profesores), **👥 Compartir curso** con otro docente (por ejemplo PIE), **resumen semanal** y **aviso cuando todo el curso termina** por correo (se activan o desactivan en Ajustes), **cerrar sesión en todos los dispositivos**, y para el administrador una pestaña **Administración** con los profesores registrados, su uso de IA, límite diario por profesor, dominios permitidos y bloqueo de acceso. Después de actualizar el código, ejecute una vez la función `autorizar` en Apps Script para dar los permisos y programar el resumen semanal.
+
 La opción de conectar una planilla propia sigue disponible en Ajustes → «Opción avanzada».
 
 ### Novedades de la versión 2

@@ -297,9 +297,11 @@ body.holo #stu.a11y-calm .spin1,body.holo #stu.a11y-calm .spin2,body.holo #stu.a
   </div>
   <div class="tabs" role="tablist">
     <button role="tab" data-tab="acts" aria-selected="true">Actividades</button>
+    <button role="tab" data-tab="lib" aria-selected="false">Biblioteca</button>
     <button role="tab" data-tab="cur" aria-selected="false">Cursos</button>
     <button role="tab" data-tab="res" aria-selected="false">Resultados</button>
     <button role="tab" data-tab="seg" aria-selected="false">Seguimiento</button>
+    <button role="tab" data-tab="adm" aria-selected="false" id="admTabBtn" hidden>Administración</button>
     <button role="tab" data-tab="set" aria-selected="false">Ajustes y guía</button>
   </div>
   <div id="tab-acts" role="tabpanel">
@@ -334,6 +336,28 @@ body.holo #stu.a11y-calm .spin1,body.holo #stu.a11y-calm .spin2,body.holo #stu.a
       <div id="resTable"></div>
     </div>
     <div class="card" id="resDetail" hidden></div>
+  </div>
+  <div id="tab-lib" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Biblioteca del colegio</h2>
+      <p class="muted">Actividades que publicaron los profesores. Cópielas a sus actividades, adáptelas y úselas con su curso. Para publicar una suya, use «Publicar» en Actividades.</p>
+      <div class="row"><input id="libQ" placeholder="Buscar por título u OA" style="flex:1;min-width:200px"><select id="libSubj" style="max-width:200px" aria-label="Asignatura"></select><select id="libLevel" style="max-width:180px" aria-label="Nivel"></select><button id="libLoad">Actualizar</button></div>
+      <p class="muted" id="libMsg"></p>
+      <div class="list" id="libList"></div>
+    </div>
+  </div>
+  <div id="tab-adm" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Administración</h2>
+      <p class="muted">Solo usted ve esta pestaña. Controle quién puede entrar y cuánto puede usar la IA cada profesor.</p>
+      <div class="row" style="align-items:flex-end">
+        <div style="flex:2;min-width:220px"><label for="admDom">Dominios de correo permitidos</label><input id="admDom" placeholder="vacío = cualquier correo · ej.: blestgana.cl, gmail.com"></div>
+        <div style="flex:1;min-width:160px"><label for="admLim">Límite de IA por profesor al día</label><input id="admLim" type="number" min="10" step="10"></div>
+        <button class="pri" id="admSave">Guardar</button>
+      </div>
+      <p class="muted" id="admMsg"></p>
+    </div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Profesores</h2><button id="admLoad">Actualizar</button></div><div id="admList" style="margin-top:10px"></div></div>
   </div>
   <div id="tab-seg" role="tabpanel" hidden>
     <div class="card">
@@ -528,6 +552,7 @@ const MAX_IA_POR_10_MIN = 600; // límite de seguridad para que nadie abuse de s
 // Ingreso con correo (modo central): los profesores entran con su correo y un código,
 // y este script les crea su propia planilla en su Drive, compartida con ellos.
 const DOMINIOS_PERMITIDOS = ''; // ej. 'blestgana.cl' para aceptar solo correos del colegio; vacío = cualquier correo
+const LIMITE_IA_PROFESOR_DIA = 800; // consultas de IA por profesor al día (se puede cambiar en el panel de administración)
 
 const REGLAS_IA = 'Eres Robi, un asistente educativo para estudiantes de un colegio de Chile (desde prekínder hasta 4.º medio). ' +
   'Responde siempre en español de Chile, con lenguaje respetuoso y apropiado para niños y adolescentes. ' +
@@ -556,6 +581,21 @@ function doPost(e) {
       case 'image': return out_(imagen_(b));
       case 'progress': return out_(progreso_(b));
       case 'tts': return out_(voz_(b));
+      case 'whoami': return out_(quienSoy_(b));
+      case 'prefs': return out_(guardarPrefs_(b));
+      case 'logoutAll': return out_(cerrarTodas_(b));
+      case 'libList': return out_(bibLista_(b));
+      case 'libPublish': return out_(bibPublicar_(b));
+      case 'libRemove': return out_(bibQuitar_(b));
+      case 'shareCourse': return out_(compartirCurso_(b));
+      case 'unshareCourse': return out_(dejarCompartir_(b));
+      case 'sharedCourses': return out_(cursosCompartidos_(b));
+      case 'sharedResults': return out_(resultadosCompartidos_(b));
+      case 'migrar': return out_(migrar_(b));
+      case 'adminList': return out_(adminLista_(b));
+      case 'adminSet': return out_(adminAjustes_(b));
+      case 'adminBlock': return out_(adminBloquear_(b));
+      case 'adminLogoutAll': return out_(adminCerrar_(b));
       case 'login': return out_(enviarCodigo_(b));
       case 'verify': return out_(verificarCodigo_(b));
       case 'logout': if (String(b.key || '').indexOf('t-') === 0) props_().deleteProperty('tok:' + b.key); return out_({ ok: true });
@@ -579,6 +619,7 @@ function claveOk_(k) {
   if (k === claveDocente_()) { SS_ = null; return true; }
   if (k.indexOf('t-') === 0) {
     const email = props_().getProperty('tok:' + k); if (!email) return false;
+    if (meta_(email).blocked) return false;
     const id = props_().getProperty('prof:' + email); const ss = id &amp;&amp; abrirSS_(id);
     if (!ss) return false; SS_ = ss; return true;
   }
@@ -588,9 +629,11 @@ function ssDe_(tipo, id) { const sid = id &amp;&amp; props_().getProperty(tipo +
 function enviarCodigo_(b) {
   const email = String(b.email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'correo' };
-  if (DOMINIOS_PERMITIDOS) {
+  const dominios = props_().getProperty('dominios') !== null ? props_().getProperty('dominios') : DOMINIOS_PERMITIDOS;
+  if (meta_(email).blocked) return { ok: false, error: 'bloqueado' };
+  if (dominios) {
     const dom = email.split('@')[1];
-    if (DOMINIOS_PERMITIDOS.split(',').map(s => s.trim().toLowerCase()).indexOf(dom) &lt; 0) return { ok: false, error: 'dominio' };
+    if (dominios.split(',').map(s => s.trim().toLowerCase()).indexOf(dom) &lt; 0) return { ok: false, error: 'dominio' };
   }
   const c = CacheService.getScriptCache();
   const n = Number(c.get('envios-' + email) || 0); if (n >= 5) return { ok: false, error: 'muchos' };
@@ -621,7 +664,9 @@ function verificarCodigo_(b) {
       SS_ = ss; hoja_('Resultados', ENC_RES); hoja_('Actividades', ENC_ACT); hoja_('Cursos', ENC_CUR);
       const h1 = ss.getSheetByName('Hoja 1') || ss.getSheetByName('Sheet1'); if (h1) ss.deleteSheet(h1);
       props_().setProperty('prof:' + email, id);
+      props_().setProperty('sse:' + id, email);
     }
+    const m = meta_(email); if (!m.created) m.created = new Date().toISOString(); m.lastLogin = new Date().toISOString(); setMeta_(email, m);
     const token = 't-' + Utilities.getUuid().replace(/-/g, '');
     props_().setProperty('tok:' + token, email);
     return { ok: true, token: token, email: email, sheetUrl: ss.getUrl(), nueva: nueva };
@@ -636,6 +681,7 @@ function cambiarClave_(nueva) {
 
 function voz_(b) {
   if (!limite_()) return { ok: false, error: 'limite' };
+  const u = usoIA_(b); if (u) return u;
   const texto = String(b.text || '').slice(0, 600);
   const c = CacheService.getScriptCache(), k = 'voz-' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, (b.lang || '') + texto));
   const guardado = c.get(k); if (guardado) return JSON.parse(guardado);
@@ -677,6 +723,7 @@ function guardarResultado_(b) {
     h.appendRow([new Date(), r.sessionId || '', r.activityId || '', r.title || '', r.subject || '', r.level || '', r.mode || '',
       String(r.code || '').slice(0, 20), r.profile || '', r.withParent ? 'Sí' : 'No', (r.items || []).filter(i => i.answer).length, '', 'No', '', datos]);
   } finally { lock.releaseLock(); }
+  try { avisoCursoCompleto_(r.activityId); } catch (e) {}
   return { ok: true };
 }
 
@@ -692,6 +739,7 @@ function leerResultados_(actividad) {
 
 function guardarActividad_(a) {
   if (SS_ &amp;&amp; a &amp;&amp; a.id) props_().setProperty('act:' + a.id, SS_.getId());
+  if (a &amp;&amp; a.id) props_().setProperty('acte:' + a.id, SS_ ? (props_().getProperty('sse:' + SS_.getId()) || '') : 'admin');
   const h = hoja_('Actividades', ENC_ACT);
   const datos = JSON.stringify(a).slice(0, 49000);
   const n = h.getLastRow();
@@ -798,6 +846,7 @@ function gemini_(modelo, cuerpo) {
 
 function ia_(b) {
   if (!limite_()) return { ok: false, error: 'limite' };
+  const u = usoIA_(b); if (u) return u;
   const partes = [{ text: REGLAS_IA + String(b.prompt || '').slice(0, 12000) }];
   (b.images || []).slice(0, 2).forEach(im => { const m = String(im || '').match(/^data:(image\/[a-z+]+);base64,(.+)$/); if (m) partes.push({ inlineData: { mimeType: m[1], data: m[2] } }); });
   const cuerpo = { contents: [{ role: 'user', parts: partes }],
@@ -811,6 +860,7 @@ function ia_(b) {
 function imagen_(b) {
   if (!PERMITIR_IMAGENES) return { ok: false, error: 'imagenes desactivadas' };
   if (!limite_()) return { ok: false, error: 'limite' };
+  const u = usoIA_(b); if (u) return u;
   const prompt = 'Ilustración educativa, clara y amigable, apta para niños, estilo dibujo plano, fondo claro, sin texto escrito, sin personas reales ni marcas: ' + String(b.prompt || '').slice(0, 600);
   const j = gemini_(MODELO_IMAGEN, { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'] } });
   const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
@@ -822,7 +872,194 @@ function imagen_(b) {
 
 // Ejecute esta función una vez desde el editor (botón «Ejecutar») para dar los permisos
 // de correo, Drive y Hojas de cálculo que usa el ingreso con correo.
-function autorizar() { MailApp.getRemainingDailyQuota(); DriveApp.getRootFolder(); SpreadsheetApp.getActiveSpreadsheet(); }
+function autorizar() {
+  MailApp.getRemainingDailyQuota(); DriveApp.getRootFolder(); SpreadsheetApp.getActiveSpreadsheet(); Session.getEffectiveUser().getEmail();
+  if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'resumenSemanal'))
+    ScriptApp.newTrigger('resumenSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(17).create();
+}
+
+
+// ================= Administración, biblioteca, cursos compartidos y correos =================
+function meta_(email) { try { return JSON.parse(props_().getProperty('meta:' + email) || '{}'); } catch (e) { return {}; } }
+function setMeta_(email, m) { props_().setProperty('meta:' + email, JSON.stringify(m)); }
+function emailDeClave_(k) {
+  if (!k) return '';
+  k = String(k);
+  if (k === claveDocente_()) return 'admin';
+  if (k.indexOf('t-') === 0) return props_().getProperty('tok:' + k) || '';
+  return '';
+}
+function duenoEmail_() { try { return String(Session.getEffectiveUser().getEmail() || '').toLowerCase(); } catch (e) { return ''; } }
+function esAdmin_(k) { const e = emailDeClave_(k); return e === 'admin' || (!!e &amp;&amp; e === duenoEmail_()); }
+function hoy_() { return Utilities.formatDate(new Date(), 'America/Santiago', 'yyyy-MM-dd'); }
+function limiteDia_() { const v = Number(props_().getProperty('limiteDia')); return v > 0 ? v : LIMITE_IA_PROFESOR_DIA; }
+function usoIA_(b) {
+  let email = b.tk ? emailDeClave_(b.tk) : '';
+  if (!email &amp;&amp; b.act) email = props_().getProperty('acte:' + b.act) || '';
+  if (!email || email === 'admin' || email === duenoEmail_()) return null;
+  if (meta_(email).blocked) return { ok: false, error: 'bloqueado' };
+  const k = 'uso:' + hoy_() + ':' + email; const n = Number(props_().getProperty(k) || 0);
+  if (n >= limiteDia_()) return { ok: false, error: 'limite_prof' };
+  props_().setProperty(k, String(n + 1));
+  return null;
+}
+function quienSoy_(b) {
+  const email = emailDeClave_(b.key); if (!email) return { ok: false, error: 'clave' };
+  const m = email === 'admin' ? {} : meta_(email);
+  return { ok: true, email: email, admin: esAdmin_(b.key), prefs: { weekly: m.weekly !== false, notifyDone: m.notifyDone !== false }, usoHoy: Number(props_().getProperty('uso:' + hoy_() + ':' + email) || 0), limite: limiteDia_() };
+}
+function guardarPrefs_(b) {
+  const email = emailDeClave_(b.key); if (!email || email === 'admin') return { ok: false, error: 'clave' };
+  const m = meta_(email); if (b.weekly != null) m.weekly = !!b.weekly; if (b.notifyDone != null) m.notifyDone = !!b.notifyDone; setMeta_(email, m); return { ok: true };
+}
+function borrarTokens_(email) {
+  const all = props_().getProperties(); let n = 0;
+  Object.keys(all).forEach(k => { if (k.indexOf('tok:') === 0 &amp;&amp; all[k] === email) { props_().deleteProperty(k); n++; } });
+  return n;
+}
+function cerrarTodas_(b) { const email = emailDeClave_(b.key); if (!email || email === 'admin') return { ok: false, error: 'clave' }; return { ok: true, cerradas: borrarTokens_(email) }; }
+
+// ----- biblioteca del colegio (en la planilla del administrador) -----
+const ENC_BIB = ['Fecha', 'ID', 'Título', 'Asignatura', 'Nivel', 'Modo', 'OA', 'Autor', 'Datos (no editar)'];
+function hojaBib_() { const prev = SS_; SS_ = null; const h = hoja_('Biblioteca', ENC_BIB); SS_ = prev; return h; }
+function bibLista_(b) {
+  if (!emailDeClave_(b.key)) return { ok: false, error: 'clave' };
+  const h = hojaBib_(); if (h.getLastRow() &lt; 2) return { ok: true, rows: [] };
+  return { ok: true, rows: h.getRange(2, 1, h.getLastRow() - 1, ENC_BIB.length).getValues().map(x => { let d = null; try { d = JSON.parse(x[8]); } catch (e) {} return d &amp;&amp; { date: x[0], id: x[1], author: x[7], activity: d }; }).filter(Boolean).reverse() };
+}
+function bibPublicar_(b) {
+  const email = emailDeClave_(b.key); if (!email || (email !== 'admin' &amp;&amp; meta_(email).blocked)) return { ok: false, error: 'clave' };
+  const a = b.activity || {}; if (!a.id) return { ok: false, error: 'datos' };
+  const autor = String(b.author || (email === 'admin' ? 'Administrador' : email)).slice(0, 80);
+  const limpia = JSON.parse(JSON.stringify(a)); ['codes', 'codesText', 'courseId', 'course', 's', 'synced'].forEach(k => delete limpia[k]);
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const h = hojaBib_(); const fila = [new Date(), 'bib-' + a.id, a.title || '', a.subject || '', a.level || '', a.mode || '', a.oa || '', autor, JSON.stringify(limpia).slice(0, 49000)];
+    const n = h.getLastRow(); const ids = n > 1 ? h.getRange(2, 2, n - 1, 1).getValues().map(x => x[0]) : [];
+    const i = ids.indexOf('bib-' + a.id);
+    if (i >= 0) h.getRange(i + 2, 1, 1, ENC_BIB.length).setValues([fila]); else h.appendRow(fila);
+    props_().setProperty('bibe:bib-' + a.id, email);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function bibQuitar_(b) {
+  const email = emailDeClave_(b.key); if (!email) return { ok: false, error: 'clave' };
+  const dueno = props_().getProperty('bibe:' + b.id);
+  if (dueno !== email &amp;&amp; !esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const h = hojaBib_(); const n = h.getLastRow(); if (n &lt; 2) return { ok: false };
+  const ids = h.getRange(2, 2, n - 1, 1).getValues().map(x => x[0]); const i = ids.indexOf(b.id);
+  if (i >= 0) h.deleteRow(i + 2); return { ok: true };
+}
+
+// ----- cursos compartidos entre docentes -----
+function compartidos_(email) { try { return JSON.parse(props_().getProperty('share:' + email) || '[]'); } catch (e) { return []; } }
+function compartirCurso_(b) {
+  const email = emailDeClave_(b.key); if (!email || !claveOk_(b.key)) return { ok: false, error: 'clave' };
+  const invitado = String(b.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(invitado)) return { ok: false, error: 'correo' };
+  const ss = SS_ || SpreadsheetApp.getActiveSpreadsheet();
+  const lista = compartidos_(invitado).filter(x => !(x.courseId === b.courseId &amp;&amp; x.sheet === ss.getId()));
+  lista.push({ courseId: b.courseId, sheet: ss.getId(), name: String(b.name || '').slice(0, 60), owner: email === 'admin' ? duenoEmail_() : email });
+  props_().setProperty('share:' + invitado, JSON.stringify(lista));
+  try { MailApp.sendEmail({ to: invitado, name: 'Robi Escuela', subject: 'Le compartieron el curso ' + (b.name || '') + ' en Robi Escuela',
+    body: 'Hola:\n\n' + (email === 'admin' ? duenoEmail_() : email) + ' le compartió el curso «' + (b.name || '') + '» en Robi Escuela.\n\nEntre con este correo en «Soy profesor o profesora» y lo verá en la pestaña Seguimiento.\n\nRobi Escuela' }); } catch (e) {}
+  return { ok: true };
+}
+function dejarCompartir_(b) {
+  if (!claveOk_(b.key)) return { ok: false, error: 'clave' };
+  const ss = SS_ || SpreadsheetApp.getActiveSpreadsheet(); const invitado = String(b.email || '').toLowerCase();
+  props_().setProperty('share:' + invitado, JSON.stringify(compartidos_(invitado).filter(x => !(x.courseId === b.courseId &amp;&amp; x.sheet === ss.getId()))));
+  return { ok: true };
+}
+function cursosCompartidos_(b) {
+  const email = emailDeClave_(b.key); if (!email || email === 'admin') return { ok: true, rows: [] };
+  if (meta_(email).blocked) return { ok: false, error: 'clave' };
+  const out = [];
+  compartidos_(email).forEach(x => { const ss = abrirSS_(x.sheet); if (!ss) return; SS_ = ss; const c = leerCursos_().find(y => y.id === x.courseId); if (c) out.push(Object.assign({}, c, { shared: true, owner: x.owner, sheet: x.sheet })); });
+  return { ok: true, rows: out };
+}
+function resultadosCompartidos_(b) {
+  const email = emailDeClave_(b.key); if (!email) return { ok: false, error: 'clave' };
+  const x = compartidos_(email).find(y => y.courseId === b.courseId); if (!x) return { ok: false, error: 'permiso' };
+  const ss = abrirSS_(x.sheet); if (!ss) return { ok: false, error: 'no encontrado' }; SS_ = ss;
+  const acts = leerActividades_().filter(a => a.courseId === b.courseId).map(a => a.id);
+  return { ok: true, rows: leerResultados_().filter(r => acts.indexOf(r.data &amp;&amp; r.data.activityId) >= 0) };
+}
+
+// ----- traspasar los datos de esta planilla a la cuenta con correo del administrador -----
+function migrar_(b) {
+  if (String(b.ownerKey || '') !== claveDocente_()) return { ok: false, error: 'clave' };
+  if (!claveOk_(b.key) || !SS_) return { ok: false, error: 'clave' };
+  const destino = SS_, origen = SpreadsheetApp.getActiveSpreadsheet(); let n = 0;
+  [['Resultados', ENC_RES, 1], ['Actividades', ENC_ACT, 1], ['Cursos', ENC_CUR, 1]].forEach(([nombre, enc]) => {
+    const ho = origen.getSheetByName(nombre); if (!ho || ho.getLastRow() &lt; 2) return;
+    SS_ = destino; const hd = hoja_(nombre, enc);
+    const ya = hd.getLastRow() > 1 ? hd.getRange(2, 2, hd.getLastRow() - 1, 1).getValues().map(x => x[0]) : [];
+    const filas = ho.getRange(2, 1, ho.getLastRow() - 1, enc.length).getValues().filter(f => ya.indexOf(f[1]) &lt; 0);
+    if (filas.length) { hd.getRange(hd.getLastRow() + 1, 1, filas.length, enc.length).setValues(filas); n += filas.length; }
+    if (nombre === 'Actividades') filas.forEach(f => { props_().setProperty('act:' + f[1], destino.getId()); props_().setProperty('acte:' + f[1], props_().getProperty('sse:' + destino.getId()) || ''); });
+    if (nombre === 'Cursos') filas.forEach(f => props_().setProperty('cur:' + f[1], destino.getId()));
+  });
+  return { ok: true, filas: n };
+}
+
+// ----- panel de administración -----
+function adminLista_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const all = props_().getProperties(); const hoy = hoy_(); const rows = [];
+  Object.keys(all).filter(k => k.indexOf('prof:') === 0).forEach(k => {
+    const email = k.slice(5), m = meta_(email); let acts = 0, res = 0;
+    const ss = abrirSS_(all[k]); if (ss) { const a = ss.getSheetByName('Actividades'), r = ss.getSheetByName('Resultados'); acts = a ? Math.max(0, a.getLastRow() - 1) : 0; res = r ? Math.max(0, r.getLastRow() - 1) : 0; }
+    let semana = 0; for (let i = 0; i &lt; 7; i++) { const d = Utilities.formatDate(new Date(Date.now() - i * 864e5), 'America/Santiago', 'yyyy-MM-dd'); semana += Number(all['uso:' + d + ':' + email] || 0); }
+    rows.push({ email: email, created: m.created || '', lastLogin: m.lastLogin || '', blocked: !!m.blocked, acts: acts, results: res, usoHoy: Number(all['uso:' + hoy + ':' + email] || 0), uso7: semana, sheetUrl: ss ? ss.getUrl() : '' });
+  });
+  const dom = all.dominios !== undefined ? all.dominios : DOMINIOS_PERMITIDOS;
+  return { ok: true, rows: rows, dominios: dom, limite: limiteDia_(), dueno: duenoEmail_() };
+}
+function adminAjustes_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  if (b.dominios != null) props_().setProperty('dominios', String(b.dominios).replace(/\s|@/g, '').toLowerCase());
+  if (b.limite != null &amp;&amp; Number(b.limite) > 0) props_().setProperty('limiteDia', String(Math.round(Number(b.limite))));
+  return { ok: true };
+}
+function adminBloquear_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const email = String(b.email || '').toLowerCase(); const m = meta_(email); m.blocked = !!b.blocked; setMeta_(email, m);
+  if (m.blocked) borrarTokens_(email); return { ok: true };
+}
+function adminCerrar_(b) { if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' }; return { ok: true, cerradas: borrarTokens_(String(b.email || '').toLowerCase()) }; }
+
+// ----- correos automáticos -----
+function avisoCursoCompleto_(actId) {
+  const email = props_().getProperty('acte:' + actId); if (!email || email === 'admin') return;
+  const m = meta_(email); if (m.notifyDone === false || props_().getProperty('avisado:' + actId)) return;
+  const a = leerActividades_().find(x => x.id === actId); if (!a || !(a.codes || []).length) return;
+  const codigos = a.codes.map(c => c.code); const hechos = {};
+  leerResultados_(actId).forEach(r => { if (r.data &amp;&amp; r.data.code) hechos[r.data.code] = 1; });
+  if (codigos.every(c => hechos[c])) {
+    props_().setProperty('avisado:' + actId, '1');
+    MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Todo el curso terminó: ' + (a.title || 'actividad'),
+      body: 'Hola:\n\nLos ' + codigos.length + ' estudiantes de «' + (a.course || 'su curso') + '» terminaron «' + (a.title || '') + '».\n\nRevise los resultados y los errores frecuentes en Robi Escuela → Resultados.\n\nRobi Escuela\n(Puede desactivar este aviso en Ajustes.)' });
+  }
+}
+function resumenSemanal() {
+  const all = props_().getProperties(); const desde = Date.now() - 7 * 864e5;
+  Object.keys(all).filter(k => k.indexOf('prof:') === 0).forEach(k => {
+    const email = k.slice(5), m = meta_(email); if (m.blocked || m.weekly === false) return;
+    const ss = abrirSS_(all[k]); if (!ss) return; SS_ = ss;
+    const res = leerResultados_().filter(r => new Date(r.date).getTime() >= desde); if (!res.length) return;
+    const acts = leerActividades_(); const porAct = {};
+    res.forEach(r => { const id = r.data.activityId; (porAct[id] = porAct[id] || []).push(r); });
+    let txt = 'Hola:\n\nEste es el resumen de Robi Escuela de los últimos 7 días.\n\n';
+    Object.keys(porAct).forEach(id => {
+      const a = acts.find(x => x.id === id) || {}; const rs = porAct[id]; const codigos = {}; rs.forEach(r => codigos[r.data.code] = 1);
+      const faltan = (a.codes || []).map(c => c.code).filter(c => !codigos[c]);
+      const sinRevisar = rs.filter(r => !r.reviewed).length;
+      txt += '• ' + (a.title || rs[0].data.title || 'Actividad') + (a.course ? ' (' + a.course + ')' : '') + ': ' + Object.keys(codigos).length + ' respondieron' + (faltan.length ? '; faltan ' + faltan.length + ' (' + faltan.slice(0, 12).join(', ') + (faltan.length > 12 ? '…' : '') + ')' : '') + (sinRevisar ? '; ' + sinRevisar + ' sin revisar' : '') + '.\n';
+    });
+    txt += '\nEn Robi Escuela → Resultados puede ver los errores frecuentes de cada actividad.\n\nRobi Escuela\n(Puede desactivar este resumen en Ajustes.)';
+    try { MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Resumen semanal de Robi Escuela', body: txt }); } catch (e) {}
+  });
+}
 </script>
 <script>
 // Copyright (c) 2009 Kazuhiko Arase
@@ -879,6 +1116,7 @@ const GEM_TEXT='gemini-flash-lite-latest',GEM_IMG='gemini-3.1-flash-image';
 async function geminiDirect(key,model,body){const r=await withTimeout(fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)}),60000);const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||'Gemini');return j}
 const SAFE='Eres Robi, un asistente educativo para estudiantes de un colegio de Chile (prekínder a 4.º medio). Responde en español de Chile, con lenguaje respetuoso y apropiado para su edad. Nunca pidas datos personales. Si te piden algo inapropiado o ajeno a lo escolar, redirige con amabilidad.\n\n';
 let AISRC={url:'',key:''};
+function aiMeta(){try{if(typeof S!=='undefined'&&S&&S.act&&S.act.id)return{act:S.act.id}}catch(e){}return{tk:(db.t&&db.t.key)||''}}
 let sampleFn=null;
 async function getSample(){if(!inFrame||!window.claude)return null;if(sampleFn!==null)return sampleFn||null;try{sampleFn=await window.claude.use('sample')||false}catch(e){sampleFn=false}return sampleFn||null}
 function parseJSON(t){if(t==null)return null;if(typeof t==='object')return t;let s=String(t).replace(/```json|```/g,'').trim();const a=s.indexOf('{'),b=s.lastIndexOf('}');if(a<0||b<a)return null;try{return JSON.parse(s.slice(a,b+1))}catch(e){return null}}
@@ -886,14 +1124,14 @@ async function ai(prompt,{json=true,src=AISRC,images=[]}={}){
   if(LANG!=='es'&&!/^\[sin-idioma\]/.test(prompt))prompt+=`\n\nIDIOMA: el estudiante habla ${LANGS[LANG].ai}. Todo lo que Robi dice al estudiante (decir, respuesta, repregunta, pista, pregunta, opciones) va en ese idioma, simple y claro. Si un campo pide traducción al español, entrégala en español.`;
   prompt=prompt.replace(/^\[sin-idioma\]/,'');
   try{
-    if(src.url&&!inFrame){for(let k=0;k<2;k++){const r=await sheetPost(src.url,{action:'ai',prompt,json,images}).catch(()=>null);if(r&&r.ok)return json?parseJSON(r.text):r.text;if(r&&r.error==='limite'){toast('Robi necesita descansar un momento (límite de uso).');break}if(k===0){toast('Robi está pensando un poco más…');await sleep(2500)}}}
+    if(src.url&&!inFrame){for(let k=0;k<2;k++){const r=await sheetPost(src.url,{action:'ai',prompt,json,images,...aiMeta()}).catch(()=>null);if(r&&r.ok)return json?parseJSON(r.text):r.text;if(r&&(r.error==='limite_prof'||r.error==='bloqueado')){toast(r.error==='bloqueado'?'El acceso de este profesor está desactivado.':'Se alcanzó el límite diario de IA de este profesor. Vuelve mañana.');break}if(r&&r.error==='limite'){toast('Robi necesita descansar un momento (límite de uso).');break}if(k===0){toast('Robi está pensando un poco más…');await sleep(2500)}}}
     if(src.key&&!inFrame){const parts=[{text:SAFE+prompt}];images.forEach(u=>{const m=String(u).match(/^data:(image\/[a-z+]+);base64,(.+)$/);if(m)parts.push({inlineData:{mimeType:m[1],data:m[2]}})});const body={contents:[{role:'user',parts}],generationConfig:{temperature:.6}};if(json)body.generationConfig.responseMimeType='application/json';const j=await geminiDirect(src.key,GEM_TEXT,body);const t=((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(p=>p.text||'').join('');return json?parseJSON(t):t}
     const s=await getSample();if(s){const opts={modelTier:'quick'};if(images.length){try{const lim=await s.limits();if(lim&&lim.images)opts.images=await Promise.all(images.map(u=>fetch(u).then(r=>r.blob())))}catch(e){}}const r=await s(SAFE+prompt+(json?'\n\nResponde solo con JSON válido, sin texto adicional.':''),opts);return json?parseJSON(r.text):r.text}
   }catch(e){console.warn('IA',e)}
   return null}
 async function aiImage(desc,src=AISRC){
   try{
-    if(src.url&&!inFrame){const r=await sheetPost(src.url,{action:'image',prompt:desc},70000);if(r&&r.ok&&/^data:image\//.test(r.image))return r.image}
+    if(src.url&&!inFrame){const r=await sheetPost(src.url,{action:'image',prompt:desc,...aiMeta()},70000);if(r&&r.ok&&/^data:image\//.test(r.image))return r.image}
     if(src.key&&!inFrame){const j=await geminiDirect(src.key,GEM_IMG,{contents:[{parts:[{text:'Ilustración educativa, clara y amigable, apta para niños, estilo dibujo plano, fondo claro, sin texto escrito, sin personas reales ni marcas: '+desc}]}],generationConfig:{responseModalities:['IMAGE']}});const p=((((j.candidates||[])[0]||{}).content||{}).parts||[]).find(x=>x.inlineData||x.inline_data);if(p){const d=p.inlineData||p.inline_data;return 'data:'+(d.mimeType||d.mime_type||'image/png')+';base64,'+d.data}}
   }catch(e){console.warn('imagen',e)}
   return null}
@@ -908,7 +1146,7 @@ function pickVoice(){if(LANG!=='es'){const p=LANGS[LANG].tts;return allVoices.fi
 let RATE=1,MUTE=false;
 let ACTX=null,CUR_SRC=null,TTS_OFF=false;const TTSC=new Map();
 async function geminiSay(text){const url=AISRC.url;if(TTS_OFF||!url||inFrame)return false;
-  try{let r=TTSC.get(text);if(!r){r=await sheetPost(url,{action:'tts',text:String(text).slice(0,600),lang:LANG},9000).catch(()=>null);if(!r||!r.ok){TTS_OFF=true;return false}TTSC.set(text,r)}
+  try{let r=TTSC.get(text);if(!r){r=await sheetPost(url,{action:'tts',text:String(text).slice(0,600),lang:LANG,...aiMeta()},9000).catch(()=>null);if(!r||!r.ok){TTS_OFF=true;return false}TTSC.set(text,r)}
     const mime=r.mime||'';
     if(!/L16|pcm/i.test(mime)){return await new Promise(res=>{const au=new Audio('data:'+mime+';base64,'+r.audio);au.playbackRate=Math.max(.8,Math.min(1.1,RATE));CUR_SRC={stop:()=>{au.pause();res(true)}};au.onended=()=>res(true);au.onerror=()=>res(false);au.play().catch(()=>res(false))})}
     const m=/rate=(\d+)/.exec(mime);const rate=m?+m[1]:24000;const bin=atob(r.audio);const n=bin.length>>1;
@@ -1286,14 +1524,14 @@ Object.entries(PROFILES).forEach(([k,p])=>$('pProfile').append(el('option',{valu
 const MODE_N={evaluar:'Evaluar',practicar:'Práctica',tarea:'Tarea',proyecto:'Proyecto'};
 
 function abWho(){$('abWho').textContent=['Panel docente',db.t.name||db.t.email,db.t.school].filter(Boolean).join(' · ')}
-async function openTeacher(){if(db.t.pin&&!(await askPin()))return;abWho();show('teacher');if(!db.t.key&&!db.t.skipLogin&&!inFrame&&!window.__SKIPLOGIN)setTimeout(loginModal,300);else if(db.t.mode==='correo')pullAll(true);$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
-function tab(n){abWho();document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));['acts','cur','res','seg','set'].forEach(x=>$('tab-'+x).hidden=x!==n);if(n==='res')fillResActs();if(n==='set')fillSettings();if(n==='cur')renderCourses();if(n==='seg')fillSegCourses()}
+async function openTeacher(){if(db.t.pin&&!(await askPin()))return;abWho();show('teacher');if(!db.t.key&&!db.t.skipLogin&&!inFrame&&!window.__SKIPLOGIN)setTimeout(loginModal,300);else if(db.t.url===CENTRAL_URL)pullAll(true);admTab();$('frameNote').hidden=!inFrame;tab('acts');renderActs()}
+function tab(n){abWho();document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===n));['acts','lib','cur','res','seg','adm','set'].forEach(x=>$('tab-'+x).hidden=x!==n);if(n==='lib')loadLib();if(n==='adm')loadAdmin();if(n==='res')fillResActs();if(n==='set')fillSettings();if(n==='cur')renderCourses();if(n==='seg')fillSegCourses()}
 document.querySelectorAll('#teacher [role=tab]').forEach(b=>b.addEventListener('click',()=>tab(b.dataset.tab)));
 function renderActs(){const L=$('actList');L.textContent='';renderStart();
   if(!db.acts.length){L.append(el('p',{class:'muted',text:'Aún no tiene actividades. Cree la primera con «Nueva actividad».'}));return}
   db.acts.forEach(a=>{L.append(el('div',{class:'item'},
     el('div',{},el('b',{text:a.title||'Sin título'}),el('div',{class:'muted'},`${a.subject||''} · ${lvl(a.level).name} · `,el('span',{class:'pill',text:MODE_N[a.mode]||a.mode}),a.synced?' ✓ en planilla':'')),
-    el('div',{class:'row'},el('button',{text:'Compartir',class:'pri',onclick:()=>share(a)}),el('button',{text:'Probar',onclick:()=>{db.tested=true;save();startSession(a,{preview:true,src:tSrc(),onEnd:()=>openTeacherNoPin()})}}),el('button',{text:'📽️ Proyector',title:'Robi en la pizarra con todo el curso',onclick:()=>startSession(a,{preview:true,projector:true,kid:{code:'Curso',profile:'general'},src:tSrc(),onEnd:()=>openTeacherNoPin()})}),el('button',{text:'Editar',onclick:()=>openEditor(a)}),el('button',{text:'Resultados',onclick:()=>{tab('res');$('resAct').value=a.id;loadResults()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar actividad?',body:el('p',{text:'Se borra de este dispositivo. Los resultados en su planilla se mantienen.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.acts=db.acts.filter(x=>x.id!==a.id);save();renderActs()}}}))))})}
+    el('div',{class:'row'},el('button',{text:'Compartir',class:'pri',onclick:()=>share(a)}),db.t.url===CENTRAL_URL&&db.t.key&&!a.demo?el('button',{text:'📚 Publicar',title:'Publicar en la biblioteca del colegio',onclick:()=>publishLib(a)}):'',el('button',{text:'Probar',onclick:()=>{db.tested=true;save();startSession(a,{preview:true,src:tSrc(),onEnd:()=>openTeacherNoPin()})}}),el('button',{text:'📽️ Proyector',title:'Robi en la pizarra con todo el curso',onclick:()=>startSession(a,{preview:true,projector:true,kid:{code:'Curso',profile:'general'},src:tSrc(),onEnd:()=>openTeacherNoPin()})}),el('button',{text:'Editar',onclick:()=>openEditor(a)}),el('button',{text:'Resultados',onclick:()=>{tab('res');$('resAct').value=a.id;loadResults()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar actividad?',body:el('p',{text:'Se borra de este dispositivo. Los resultados en su planilla se mantienen.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.acts=db.acts.filter(x=>x.id!==a.id);save();renderActs()}}}))))})}
 function renderStart(){const c=$('tStart');c.textContent='';
   const steps=[[!!(db.t.url&&db.t.key),'Ingresar con su correo','Le llega un código y su planilla se crea sola.',()=>loginModal()],[db.courses.length>0,'Crear un curso','Cursos → códigos de sus estudiantes, sin nombres.',()=>tab('cur')],[db.acts.length>0,'Crear una actividad','«＋ Nueva actividad» o «⚡ Ticket de salida».',()=>openEditor(null)],[!!db.tested,'Probarla usted primero','Botón «Probar» de la actividad.',null],[!!db.sharedOnce,'Compartirla con el curso','Botón «Compartir»: QR en la pizarra o enlace.',null]];
   const done=steps.filter(s=>s[0]).length;if(done===steps.length||db.t.hideStart){c.hidden=true;return}c.hidden=false;
@@ -1547,17 +1785,18 @@ $('resLive').addEventListener('click',async()=>{const id=$('resAct').value;if(!i
   await modal({title:'🟢 En vivo: '+(a.title||''),body:box,buttons:[{label:'Cerrar',value:true,pri:true}]});on=false});
 /* ----- seguimiento ----- */
 let ALL=[];
-function fillSegCourses(){const s=$('segCourse'),v=s.value;s.textContent='';s.append(el('option',{value:'',text:'Todos los estudiantes'}));db.courses.forEach(c=>s.append(el('option',{value:c.id,text:c.name})));s.value=v}
+function fillSegCourses(){const s=$('segCourse'),v=s.value;s.textContent='';s.append(el('option',{value:'',text:'Todos los estudiantes'}));db.courses.forEach(c=>s.append(el('option',{value:c.id,text:c.name})));(db.shared||[]).forEach(c=>s.append(el('option',{value:'sh:'+c.id,text:c.name+' · compartido por '+c.owner})));s.value=v}
 $('segLoad').addEventListener('click',async()=>{const L=$('segList');L.textContent='';$('segDetail').hidden=true;
   const cuD=db.courses.find(c=>c.id===$('segCourse').value);
   if(cuD&&cuD.demo){ALL=demoRows();segRender();return}
+  if($('segCourse').value.startsWith('sh:')){$('segMsg').textContent='Cargando el curso compartido…';try{const r=await sheetPost(db.t.url,{action:'sharedResults',key:db.t.key,courseId:$('segCourse').value.slice(3)},40000);if(!r.ok)throw 0;ALL=r.rows||[];segRender()}catch(e){$('segMsg').textContent='No se pudo leer el curso compartido.'}return}
   if(!db.t.url||!db.t.key){$('segMsg').textContent='Conecte su planilla en «Ajustes y guía».';return}
   if(inFrame){$('segMsg').textContent='El seguimiento se ve desde el sitio publicado de Robi Escuela.';return}
   $('segMsg').textContent='Cargando todas las actividades…';
   try{const r=await sheetGet(db.t.url,{action:'results',key:db.t.key});if(!r.ok)throw 0;ALL=r.rows||[]}catch(e){$('segMsg').textContent='No se pudo leer la planilla.';return}
   segRender()});
 function segRender(){const L=$('segList');
-  const cu=db.courses.find(c=>c.id===$('segCourse').value);const codes=cu?cu.students.map(s=>s.code):[...new Set(ALL.map(x=>(x.data||{}).code).filter(Boolean))].sort();
+  const sv=$('segCourse').value;const cu=sv.startsWith('sh:')?(db.shared||[]).find(c=>c.id===sv.slice(3)):db.courses.find(c=>c.id===sv);const codes=cu?cu.students.map(s=>s.code):[...new Set(ALL.map(x=>(x.data||{}).code).filter(Boolean))].sort();
   $('segMsg').textContent=`${codes.length} estudiantes · ${ALL.length} sesiones en total.`;
   const OA=$('segOA');OA.textContent='';const byOA={};ALL.filter(x=>codes.includes((x.data||{}).code)).forEach(x=>{const d=x.data||{};const k=d.oa||'';if(!k)return;(byOA[k]=byOA[k]||{n:0,lv:[],acts:new Set()});byOA[k].n++;byOA[k].acts.add(d.title);byOA[k].lv.push(...(d.levels||[]))});
   const ks=Object.keys(byOA);if(ks.length){const tt=el('table',{class:'t'});tt.append(el('tr',{},...['Objetivo de Aprendizaje','Actividades','Sesiones','Nivel promedio del curso'].map(h=>el('th',{text:h}))));ks.forEach(k=>{const v=byOA[k];tt.append(el('tr',{},el('td',{text:k}),el('td',{text:[...v.acts].join(', ')}),el('td',{text:v.n}),el('td',{text:avg(v.lv)===''?'—':avg(v.lv)})))});OA.append(el('h3',{text:'Avance por OA'}),tt);
@@ -1587,8 +1826,8 @@ function segDetail(code){const box=$('segDetail');box.hidden=false;box.textConte
 let CE=null;
 function renderCourses(){const L=$('courseList');L.textContent='';
   if(!db.courses.length){L.append(el('p',{class:'muted',text:'Aún no tiene cursos.'}));return}
-  db.courses.forEach(c=>L.append(el('div',{class:'item'},el('div',{},el('b',{text:c.name}),el('div',{class:'muted',text:`${lvl(c.level).name} · ${(c.students||[]).length} estudiantes${(c.topics||[]).length?' · '+c.topics.length+' temas para la casa':''}${c.synced?' · ✓ en planilla':''}`})),
-    el('div',{class:'row'},el('button',{class:'pri',text:'Enlace apoderados',onclick:()=>shareCourse(c)}),el('button',{text:'Editar',onclick:()=>editCourse(c)}),el('button',{text:'Seguimiento',onclick:()=>{tab('seg');$('segCourse').value=c.id;$('segLoad').click()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar curso?',body:el('p',{text:'Se borra de este dispositivo. Las actividades y resultados no se tocan.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.courses=db.courses.filter(x=>x.id!==c.id);save();renderCourses()}}})))))}
+  db.courses.forEach(c=>L.append(el('div',{class:'item'},el('div',{},el('b',{text:c.name}),el('div',{class:'muted',text:`${lvl(c.level).name} · ${(c.students||[]).length} estudiantes${(c.topics||[]).length?' · '+c.topics.length+' temas para la casa':''}${c.synced?' · ✓ en planilla':''}${(c.sharedWith||[]).length?' · compartido con '+c.sharedWith.join(', '):''}`})),
+    el('div',{class:'row'},el('button',{class:'pri',text:'Enlace apoderados',onclick:()=>shareCourse(c)}),db.t.url===CENTRAL_URL&&!c.demo?el('button',{text:'👥 Compartir curso',onclick:()=>shareCourseTeacher(c)}):'',el('button',{text:'Editar',onclick:()=>editCourse(c)}),el('button',{text:'Seguimiento',onclick:()=>{tab('seg');$('segCourse').value=c.id;$('segLoad').click()}}),el('button',{class:'warn',text:'Eliminar',onclick:async()=>{if(await modal({title:'¿Eliminar curso?',body:el('p',{text:'Se borra de este dispositivo. Las actividades y resultados no se tocan.'}),buttons:[{label:'Cancelar',value:false},{label:'Eliminar',value:true,warn:true}]})){db.courses=db.courses.filter(x=>x.id!==c.id);save();renderCourses()}}})))))}
 function editCourse(c){CE=c?JSON.parse(JSON.stringify(c)):{id:'c'+uid().slice(-9),name:'',level:'5B',students:[],topics:[]};
   $('ceTitle').textContent=c?'Editar curso':'Nuevo curso';fillLevels($('cLevel'),CE.level);$('cName').value=CE.name;$('cCodes').value=codesText(CE.students);$('cTopics').value=(CE.topics||[]).join('\n');$('cMsg').textContent='';$('courseEd').hidden=false;$('cName').focus()}
 $('newCourse').addEventListener('click',()=>editCourse(null));
@@ -1675,7 +1914,7 @@ $('privLink').addEventListener('click',e=>{e.preventDefault();modal({title:'Priv
 
 /* ----- ingreso con correo (servidor central) ----- */
 const CENTRAL_URL='https://script.google.com/macros/s/AKfycbzm8E-e3Gd154o3XAoi7yBifsoQoNgZcmLWJYwV2MlfWuWXAeqiEO1i4-1lP17Dpc0Lcg/exec';
-const LOGIN_ERR={correo:'Revise el correo: no parece válido.',dominio:'Este servidor solo acepta correos del colegio.',muchos:'Demasiados intentos. Espere unos minutos y vuelva a intentarlo.',codigo:'El código no es correcto o ya venció.'};
+const LOGIN_ERR={bloqueado:'Su acceso a Robi Escuela fue desactivado. Hable con el administrador.',correo:'Revise el correo: no parece válido.',dominio:'Este servidor solo acepta correos del colegio.',muchos:'Demasiados intentos. Espere unos minutos y vuelva a intentarlo.',codigo:'El código no es correcto o ya venció.'};
 function loginForm(onDone){const box=el('div',{});
   const email=el('input',{type:'email',placeholder:'nombre@colegio.cl',autocomplete:'email',value:db.t.email||''}),send=el('button',{class:'pri',text:'Enviar código'});
   const code=el('input',{inputmode:'numeric',maxlength:'6',placeholder:'123456',autocomplete:'one-time-code',style:'max-width:160px;letter-spacing:.3em;font-size:1.2rem'}),go=el('button',{class:'pri',text:'Entrar'});
@@ -1688,7 +1927,7 @@ function loginForm(onDone){const box=el('div',{});
   const verify=async()=>{const e=email.value.trim().toLowerCase(),c=code.value.trim();if(!/^\d{6}$/.test(c)){msg.textContent='Escriba los 6 números.';return}
     go.disabled=true;msg.textContent=db.t.email?'Entrando…':'Entrando y preparando su planilla (puede tardar unos segundos)…';
     try{const r=await sheetPost(CENTRAL_URL,{action:'verify',email:e,code:c},45000);
-      if(r.ok){Object.assign(db.t,{url:CENTRAL_URL,key:r.token,email:r.email,sheetUrl:r.sheetUrl,mode:'correo'});db.t.skipLogin=false;save();await pullAll(true);toast('¡Listo! Entró como '+r.email);onDone&&onDone()}
+      if(r.ok){if(db.t.url===CENTRAL_URL&&db.t.key&&!String(db.t.key).startsWith('t-'))db.t.ownerKey=db.t.key;Object.assign(db.t,{url:CENTRAL_URL,key:r.token,email:r.email,sheetUrl:r.sheetUrl,mode:'correo'});db.t.skipLogin=false;save();await pullAll(true);toast('¡Listo! Entró como '+r.email);onDone&&onDone()}
       else msg.textContent=LOGIN_ERR[r.error]||'No se pudo entrar.'}catch(x){msg.textContent='No se pudo conectar. Intente de nuevo.'}go.disabled=false};
   go.addEventListener('click',verify);code.addEventListener('keydown',ev=>{if(ev.key==='Enter')verify()});email.addEventListener('keydown',ev=>{if(ev.key==='Enter')send.click()});
   return box}
@@ -1696,11 +1935,57 @@ async function pullAll(quiet){if(!db.t.url||!db.t.key||inFrame)return;
   try{const [c,a]=await Promise.all([sheetGet(db.t.url,{action:'courses',key:db.t.key}),sheetGet(db.t.url,{action:'activities',key:db.t.key})]);
     let n=0;if(c.ok)(c.rows||[]).forEach(x=>{x.synced=true;const i=db.courses.findIndex(y=>y.id===x.id);if(i<0){db.courses.push(x);n++}else if(!db.courses[i].demo)db.courses[i]=x});
     if(a.ok)(a.rows||[]).forEach(x=>{x.synced=true;const i=db.acts.findIndex(y=>y.id===x.id);if(i<0){db.acts.push(x);n++}});
-    save();if(!quiet&&n)toast(`Se trajeron ${n} cursos y actividades.`);renderActs();renderCourses()}catch(e){}}
+    const sh=await sheetPost(db.t.url,{action:'sharedCourses',key:db.t.key}).catch(()=>null);if(sh&&sh.ok)db.shared=sh.rows||[];
+    const w=await sheetPost(db.t.url,{action:'whoami',key:db.t.key}).catch(()=>null);if(w&&w.ok){db.t.admin=!!w.admin;db.t.prefs=w.prefs;db.t.uso={hoy:w.usoHoy,lim:w.limite}}else if(w&&w.error==='clave'&&db.t.mode==='correo'){Object.assign(db.t,{key:'',mode:''});toast('Su sesión se cerró. Ingrese de nuevo con su correo.')}
+    save();admTab();if(!quiet&&n)toast(`Se trajeron ${n} cursos y actividades.`);renderActs();renderCourses()}catch(e){}}
+function admTab(){$('admTabBtn').hidden=!db.t.admin}
 function renderLogin(){const c=$('loginCard');if(!c)return;c.textContent='';
   if(db.t.mode==='correo'&&db.t.key){c.append(el('h2',{text:'Su cuenta'}),el('p',{},'Conectado como ',el('b',{text:db.t.email||''}),'. Sus resultados llegan a su propia planilla de Google, compartida con su correo.'),
-    el('div',{class:'row'},el('a',{href:db.t.sheetUrl||'#',target:'_blank',rel:'noopener'},el('button',{text:'Abrir mi planilla'})),el('button',{text:'Traer mis cursos y actividades',onclick:()=>pullAll(false)}),el('button',{class:'warn',text:'Salir',onclick:async()=>{try{await sheetPost(CENTRAL_URL,{action:'logout',key:db.t.key},10000)}catch(e){}Object.assign(db.t,{url:'',key:'',mode:'',sheetUrl:''});save();renderLogin();toast('Sesión cerrada en este dispositivo.')}})));return}
+    db.t.uso?el('p',{class:'muted',text:`Uso de IA hoy: ${db.t.uso.hoy} de ${db.t.uso.lim} consultas.`}):'',
+    prefToggles(),
+    db.t.ownerKey?el('div',{class:'card',style:'background:#eef8f5'},el('b',{text:'Traspasar sus datos anteriores'}),el('p',{class:'muted',text:'Copia a esta cuenta las actividades, cursos y resultados de su planilla «Robi Escuela - Resultados». No borra nada.'}),el('button',{class:'pri',text:'Traspasar mis datos',onclick:migrateData})):'',
+    el('div',{class:'row'},el('a',{href:db.t.sheetUrl||'#',target:'_blank',rel:'noopener'},el('button',{text:'Abrir mi planilla'})),el('button',{text:'Traer mis cursos y actividades',onclick:()=>pullAll(false)}),el('button',{text:'Cerrar sesión en todos mis dispositivos',onclick:async()=>{if(!await modal({title:'Cerrar todas las sesiones',body:el('p',{text:'Se cerrará Robi Escuela en todos los computadores y celulares donde entró con su correo, incluido este.'}),buttons:[{label:'Cancelar',value:false},{label:'Cerrar todas',value:true,warn:true}]}))return;try{await sheetPost(CENTRAL_URL,{action:'logoutAll',key:db.t.key})}catch(e){}Object.assign(db.t,{url:'',key:'',mode:'',sheetUrl:'',admin:false});save();admTab();renderLogin();toast('Se cerraron todas sus sesiones.')}}),el('button',{class:'warn',text:'Salir',onclick:async()=>{try{await sheetPost(CENTRAL_URL,{action:'logout',key:db.t.key},10000)}catch(e){}Object.assign(db.t,{url:'',key:'',mode:'',sheetUrl:''});save();renderLogin();toast('Sesión cerrada en este dispositivo.')}})));return}
   c.append(el('h2',{text:'Ingresar con su correo'}),el('p',{class:'muted',text:'Escriba su correo y le enviaremos un código. Robi Escuela crea su planilla de resultados en Google y se la comparte: no necesita configurar nada.'}),loginForm(()=>{renderLogin();fillSettings()}))}
+function prefToggles(){const p=db.t.prefs||{weekly:true,notifyDone:true};const box=el('div',{});
+  const tg=(k,txt)=>{const i=el('input',{type:'checkbox'});i.checked=p[k]!==false;i.addEventListener('change',async()=>{p[k]=i.checked;db.t.prefs=p;save();try{await sheetPost(CENTRAL_URL,{action:'prefs',key:db.t.key,[k]:i.checked})}catch(e){toast('No se pudo guardar la preferencia.')}});return el('label',{class:'toggle'},i,txt)};
+  box.append(tg('weekly','Recibir un resumen semanal por correo (viernes en la tarde)'),tg('notifyDone','Avisarme por correo cuando todo el curso termine una actividad'));return box}
+async function migrateData(){const t=toast('Traspasando sus datos…');try{const r=await sheetPost(CENTRAL_URL,{action:'migrar',key:db.t.key,ownerKey:db.t.ownerKey},90000);
+  if(r.ok){delete db.t.ownerKey;save();await pullAll(true);renderLogin();toast(`Listo: se traspasaron ${r.filas} filas a su planilla.`)}else toast('No se pudo traspasar (la clave anterior ya no es válida).')}catch(e){toast('No se pudo conectar. Intente de nuevo.')}}
+/* ----- biblioteca ----- */
+let LIB=[];
+async function loadLib(force){const L=$('libList');if(!(db.t.url===CENTRAL_URL&&db.t.key)){$('libMsg').textContent='Ingrese con su correo (Ajustes) para ver la biblioteca del colegio.';L.textContent='';return}
+  if(inFrame){$('libMsg').textContent='La biblioteca se ve desde el sitio publicado.';return}
+  if(!LIB.length||force){$('libMsg').textContent='Cargando…';try{const r=await sheetPost(CENTRAL_URL,{action:'libList',key:db.t.key},30000);if(!r.ok)throw 0;LIB=r.rows||[]}catch(e){$('libMsg').textContent='No se pudo cargar la biblioteca.';return}}
+  const ss=$('libSubj'),sl=$('libLevel'),vs=ss.value,vl=sl.value;ss.textContent='';sl.textContent='';ss.append(el('option',{value:'',text:'Todas las asignaturas'}));sl.append(el('option',{value:'',text:'Todos los niveles'}));
+  [...new Set(LIB.map(x=>x.activity.subject).filter(Boolean))].sort().forEach(s=>ss.append(el('option',{value:s,text:s})));[...new Set(LIB.map(x=>x.activity.level).filter(Boolean))].forEach(l=>sl.append(el('option',{value:l,text:lvl(l).name})));ss.value=vs;sl.value=vl;renderLib()}
+function renderLib(){const L=$('libList');L.textContent='';const q=$('libQ').value.trim().toLowerCase(),s=$('libSubj').value,l=$('libLevel').value;
+  const rows=LIB.filter(x=>{const a=x.activity;return(!s||a.subject===s)&&(!l||a.level===l)&&(!q||((a.title||'')+' '+(a.oa||'')+' '+(a.goal||'')).toLowerCase().includes(q))});
+  $('libMsg').textContent=LIB.length?`${rows.length} de ${LIB.length} actividades.`:'Aún no hay actividades publicadas. ¡Publique la primera desde Actividades!';
+  rows.forEach(x=>{const a=x.activity;const mine=x.author===db.t.email||x.author===(db.t.name||'');
+    L.append(el('div',{class:'item'},el('div',{},el('b',{text:a.title||'Actividad'}),el('div',{class:'muted',text:[a.subject,lvl(a.level).name,MODE_N[a.mode]||a.mode,(a.questions||[]).length?(a.questions.length+(a.questions.length===1?' pregunta':' preguntas')):'',`por ${x.author}`].filter(Boolean).join(' · ')}),a.oa?el('div',{class:'muted',text:a.oa}):''),
+      el('div',{class:'row'},el('button',{text:'Ver',onclick:()=>modal({title:a.title,body:el('div',{},a.goal?el('p',{},el('b',{text:'Objetivo: '}),a.goal):'',el('ol',{},...(a.questions||[]).map(q=>el('li',{text:q.q})))),buttons:[{label:'Cerrar',value:true}]})}),
+        el('button',{class:'pri',text:'Copiar a mis actividades',onclick:()=>{const c={...JSON.parse(JSON.stringify(a)),id:uid(),synced:false,codes:[],codesText:'',courseId:''};show('teacher');openEditor(c);$('edTitle').textContent='Copia de la biblioteca: revise, elija su curso y guarde'}}),
+        mine?el('button',{class:'warn',text:'Quitar',onclick:async()=>{try{const r=await sheetPost(CENTRAL_URL,{action:'libRemove',key:db.t.key,id:x.id});if(r.ok){toast('Quitada de la biblioteca.');loadLib(true)}else toast('No se pudo quitar.')}catch(e){toast('No se pudo conectar.')}}}):'')))})}
+['libQ','libSubj','libLevel'].forEach(id=>$(id).addEventListener(id==='libQ'?'input':'change',renderLib));$('libLoad').addEventListener('click',()=>loadLib(true));
+async function publishLib(a){const ok=await modal({title:'Publicar en la biblioteca',body:el('div',{},el('p',{text:'Todos los profesores que ingresan con su correo podrán ver y copiar «'+(a.title||'')+'».'}),el('p',{class:'muted',text:'Se publican las preguntas, criterios, apoyos y OA. Nunca los códigos de sus estudiantes ni sus resultados.'})),buttons:[{label:'Cancelar',value:false},{label:'Publicar',value:true,pri:true}]});if(!ok)return;
+  try{const r=await sheetPost(CENTRAL_URL,{action:'libPublish',key:db.t.key,activity:pub(a),author:db.t.name||db.t.email||''},30000);if(r.ok){toast('Publicada en la biblioteca del colegio.');LIB=[]}else toast('No se pudo publicar.')}catch(e){toast('No se pudo conectar.')}}
+/* ----- compartir curso con otro docente ----- */
+async function shareCourseTeacher(c){const inp=el('input',{type:'email',placeholder:'colega@colegio.cl'});
+  const em=await modal({title:'Compartir '+c.name+' con otro docente',body:el('div',{},el('p',{class:'muted',text:'Por ejemplo, la educadora PIE o el profesor jefe. Podrá ver los resultados y el seguimiento de este curso en su pestaña Seguimiento, entrando con ese correo. No podrá editar.'}),el('label',{text:'Correo del docente'}),inp),buttons:[{label:'Cancelar',value:false},{label:'Compartir',value:'ok',pri:true}]});
+  if(em!=='ok')return;const e=inp.value.trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('Revise el correo.');return}
+  if(!c.synced){toast('Primero guarde el curso con conexión.');return}
+  try{const r=await sheetPost(CENTRAL_URL,{action:'shareCourse',key:db.t.key,courseId:c.id,name:c.name,email:e},30000);if(r.ok){c.sharedWith=[...new Set([...(c.sharedWith||[]),e])];save();renderCourses();toast('Curso compartido. Le avisamos por correo a '+e+'.')}else toast('No se pudo compartir.')}catch(x){toast('No se pudo conectar.')}}
+/* ----- administración ----- */
+async function loadAdmin(){const L=$('admList');if(!db.t.admin){L.textContent='Solo para el administrador.';return}L.textContent='Cargando…';
+  try{const r=await sheetPost(CENTRAL_URL,{action:'adminList',key:db.t.key},60000);if(!r.ok)throw 0;$('admDom').value=r.dominios||'';$('admLim').value=r.limite;
+    L.textContent='';if(!r.rows.length){L.append(el('p',{class:'muted',text:'Aún no ingresa ningún profesor con su correo.'}));return}
+    const t=el('table',{class:'t'});t.append(el('tr',{},...['Correo','Último ingreso','Actividades','Respuestas','IA hoy','IA 7 días','Estado',''].map(h=>el('th',{text:h}))));
+    r.rows.sort((a,b)=>String(b.lastLogin).localeCompare(String(a.lastLogin))).forEach(p=>t.append(el('tr',{},el('td',{},el('a',{href:p.sheetUrl,target:'_blank',rel:'noopener',text:p.email})),el('td',{text:p.lastLogin?new Date(p.lastLogin).toLocaleString('es-CL'):'—'}),el('td',{text:p.acts}),el('td',{text:p.results}),el('td',{text:p.usoHoy}),el('td',{text:p.uso7}),el('td',{text:p.blocked?'Bloqueado':'Activo'}),
+      el('td',{},el('div',{class:'row'},el('button',{class:p.blocked?'':'warn',text:p.blocked?'Reactivar':'Bloquear',onclick:async()=>{if(!p.blocked&&!await modal({title:'Bloquear a '+p.email,body:el('p',{text:'No podrá entrar ni usar la IA, y se cerrarán sus sesiones. Sus datos no se borran.'}),buttons:[{label:'Cancelar',value:false},{label:'Bloquear',value:true,warn:true}]}))return;await sheetPost(CENTRAL_URL,{action:'adminBlock',key:db.t.key,email:p.email,blocked:!p.blocked});loadAdmin()}}),
+        el('button',{text:'Cerrar sesiones',onclick:async()=>{const x=await sheetPost(CENTRAL_URL,{action:'adminLogoutAll',key:db.t.key,email:p.email});toast(`Se cerraron ${x.cerradas||0} sesiones.`)}}))))));
+    L.append(t,el('p',{class:'muted',text:'El nombre de cada profesor abre su planilla (está en su Drive, carpeta «Robi Escuela - Profesores»).'}))}catch(e){L.textContent='No se pudo cargar la lista.'}}
+$('admLoad').addEventListener('click',loadAdmin);
+$('admSave').addEventListener('click',async()=>{const m=$('admMsg');m.textContent='Guardando…';try{const r=await sheetPost(CENTRAL_URL,{action:'adminSet',key:db.t.key,dominios:$('admDom').value,limite:Number($('admLim').value)||0});m.textContent=r.ok?'✓ Guardado. Su correo personal también debe estar en los dominios permitidos si los restringe.':'No se pudo guardar.'}catch(e){m.textContent='No se pudo conectar.'}});
 async function loginModal(){const box=el('div',{},el('p',{class:'muted',text:'Para guardar sus actividades y recibir los resultados de sus estudiantes, ingrese con su correo. Le enviaremos un código de 6 números.'}));
   let done=false;box.append(loginForm(()=>{done=true;$('modal').classList.remove('on');abWho();renderActs();renderLogin()}));
   const r=await modal({title:'Ingresar a Robi Escuela',body:box,buttons:[{label:'Ahora no',value:'skip'}]});
