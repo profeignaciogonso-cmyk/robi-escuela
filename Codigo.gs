@@ -112,6 +112,9 @@ function doPost(e) {
     if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' });
     switch (b.action) {
       case 'avatares': return out_({ ok: true, rows: avatares_() });
+      case 'avatarPinReset': return out_(avatarPinReset_(b));
+      case 'vacGet': return out_(vacGet_(b));
+      case 'vacSet': return out_(vacSet_(b));
       case 'gameCreate': return out_(juegoCrear_(b));
       case 'comPublish': return out_(comPublicar_(b));
       case 'comList': return out_({ ok: true, rows: comLista_(b.courseId || '', true) });
@@ -665,22 +668,35 @@ function avaGuardar_(a) {
   const d = a.d; const fila = [a.code, d.monedas, d.racha, d.mejor, d.ultimo, d.sesiones, JSON.stringify(d).slice(0, 49000)];
   if (a.fila) a.h.getRange(a.fila, 1, 1, fila.length).setValues([fila]); else { a.h.appendRow(fila); a.fila = a.h.getLastRow(); }
 }
+// Modo vacaciones: los días de vacaciones (del colegio o del profesor) no cortan la racha
+function vacKey_() { return 'vac:' + (SS_ ? SS_.getId() : 'main'); }
+function vacaciones_() { let a = [], b = []; try { a = JSON.parse(props_().getProperty('vac:global') || '[]'); } catch (e) {} try { b = JSON.parse(props_().getProperty(vacKey_()) || '[]'); } catch (e) {} return a.concat(b); }
+function enVacaciones_(ymd, per) { return (per || vacaciones_()).some(p => ymd >= p.desde && ymd <= (p.hasta || '9999-12-31')); }
 function diaHabilAnterior_(ymd) {
-  const d = new Date(ymd + 'T12:00:00'); do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6);
-  return Utilities.formatDate(d, 'America/Santiago', 'yyyy-MM-dd');
+  const per = vacaciones_(); const d = new Date(ymd + 'T12:00:00'); let s, n = 0;
+  do { d.setDate(d.getDate() - 1); s = Utilities.formatDate(d, 'America/Santiago', 'yyyy-MM-dd'); n++; } while ((d.getDay() === 0 || d.getDay() === 6 || enVacaciones_(s, per)) && n < 400);
+  return s;
 }
-function rachaVigente_(d) { const hoy = hoy_(); return d.ultimo === hoy || d.ultimo === diaHabilAnterior_(hoy) ? d.racha : 0; }
+function vacGet_(b) { let mio = [], glob = []; try { mio = JSON.parse(props_().getProperty(vacKey_()) || '[]'); } catch (e) {} try { glob = JSON.parse(props_().getProperty('vac:global') || '[]'); } catch (e) {}
+  return { ok: true, periodos: mio, colegio: glob, admin: esAdmin_(b.key), hoy: hoy_(), ahora: enVacaciones_(hoy_(), mio.concat(glob)) }; }
+function vacSet_(b) {
+  const lim = (b.periodos || []).slice(0, 20).map(p => ({ desde: String(p.desde || '').slice(0, 10), hasta: String(p.hasta || '').slice(0, 10) || '9999-12-31', nombre: String(p.nombre || '').slice(0, 60) })).filter(p => /^\d{4}-\d{2}-\d{2}$/.test(p.desde));
+  if (b.colegio) { if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' }; props_().setProperty('vac:global', JSON.stringify(lim)); }
+  else props_().setProperty(vacKey_(), JSON.stringify(lim));
+  return vacGet_(b);
+}
+function rachaVigente_(d) { const hoy = hoy_(); if (d.ultimo === hoy) return d.racha; if (enVacaciones_(hoy)) return d.ultimo >= diaHabilAnterior_(hoy) ? d.racha : 0; return d.ultimo === diaHabilAnterior_(hoy) ? d.racha : 0; }
 function avaPublico_(a) {
   const d = a.d; const hoy = hoy_();
   return { code: a.code, monedas: d.monedas, racha: rachaVigente_(d), mejor: d.mejor, sesiones: d.sesiones, owned: d.owned, equip: d.equip,
-    insignias: d.insignias, repaso: (d.repaso || []).filter(x => !x.due || x.due <= hoy).slice(0, 8), catalogo: CATALOGO };
+    insignias: d.insignias, repaso: (d.repaso || []).filter(x => !x.due || x.due <= hoy).slice(0, 8), catalogo: CATALOGO, tienePin: !!d.pin, vacaciones: enVacaciones_(hoy) };
 }
 function premio_(r) {
   if (!r.code || r.preview) return null;
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const a = avaLeer_(r.code); if (!a) return null; const d = a.d; const hoy = hoy_(); const antes = rachaVigente_(d);
-    if (d.ultimo !== hoy) { d.racha = d.ultimo === diaHabilAnterior_(hoy) ? d.racha + 1 : 1; d.ultimo = hoy; }
+    if (d.ultimo !== hoy) { const prev = diaHabilAnterior_(hoy); d.racha = (d.ultimo === prev || (enVacaciones_(hoy) && d.ultimo >= prev)) ? d.racha + 1 : 1; d.ultimo = hoy; }
     d.mejor = Math.max(d.mejor || 0, d.racha); d.sesiones = (d.sesiones || 0) + 1;
     if (d.hoy !== hoy) { d.hoy = hoy; d.hoyN = 0; }
     d.hoyN++;
@@ -706,7 +722,7 @@ function premio_(r) {
       (r.items || []).forEach(it => { if (!it.q) return; if (it.correct === false || (it.hints || 0) + (it.reform || 0) >= 2) avaRepasar_(d, { q: String(it.q).slice(0, 400), c: String(it.c || '').slice(0, 300), t: r.title || '', s: r.subject || '' }); });
     }
     avaGuardar_(a);
-    return { ganadas: ganadas, monedas: d.monedas, racha: d.racha, antes: antes, mejor: d.mejor, nuevas: nuevas, topeDiario: d.hoyN > 4 };
+    return { ganadas: ganadas, monedas: d.monedas, racha: d.racha, antes: antes, mejor: d.mejor, nuevas: nuevas, topeDiario: d.hoyN > 4, vacaciones: enVacaciones_(hoy) };
   } catch (e) { return null; } finally { lock.releaseLock(); }
 }
 function avaRepasar_(d, item) {
@@ -725,6 +741,7 @@ function avatarComprar_(b) {
   try {
     const a = avaLeer_(b.code); if (!a) return { ok: false, error: 'codigo' }; const d = a.d;
     const act = leerActividades_().find(x => x.id === b.act); if (act && (act.codes || []).length && !act.codes.some(c => String(c.code).toUpperCase() === a.code)) return { ok: false, error: 'codigo' };
+    const pc = pinOk_(a, b); if (pc) return pc;
     const tiene = d.owned.indexOf(item) >= 0 || (cat[0] === 0 && cat[1] === 0);
     if (!tiene) {
       if (cat[1] && Math.max(d.mejor || 0, rachaVigente_(d)) < cat[1]) return { ok: false, error: 'racha', falta: cat[1] };
@@ -735,10 +752,22 @@ function avatarComprar_(b) {
     avaGuardar_(a); return { ok: true, avatar: avaPublico_(a) };
   } finally { lock.releaseLock(); }
 }
+function pinHash_(code, pin) { return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'robi|' + code + '|' + pin)); }
+function pinOk_(a, b) { // contraseña de la tienda de cada estudiante
+  const d = a.d; const c = CacheService.getScriptCache(); const k = 'pinx-' + (SS_ ? SS_.getId() : 'main') + '-' + a.code;
+  if (!d.pin) { const np = String(b.newPin || ''); if (!/^\d{4}$/.test(np)) return { ok: false, error: 'pinNuevo' }; d.pin = pinHash_(a.code, np); return null; }
+  const n = Number(c.get(k) || 0); if (n >= 5) return { ok: false, error: 'pinBloqueado' };
+  if (pinHash_(a.code, String(b.pin || '')) !== d.pin) { c.put(k, String(n + 1), 900); return { ok: false, error: 'pin', quedan: 4 - n }; }
+  c.remove ? c.remove(k) : c.put(k, '0', 1); return null;
+}
+function avatarPinReset_(b) { // el profesor borra la contraseña olvidada
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const a = avaLeer_(b.code); if (!a || !a.fila) return { ok: false, error: 'codigo' }; delete a.d.pin; avaGuardar_(a); return { ok: true }; } finally { lock.releaseLock(); }
+}
 function avatares_() { // para el profesor
   const h = hoja_('Avatares', ENC_AVA); const n = h.getLastRow(); if (n < 2) return [];
   return h.getRange(2, 1, n - 1, ENC_AVA.length).getValues().map(x => { let d = {}; try { d = JSON.parse(x[6]); } catch (e) {}
-    return { code: x[0], monedas: x[1], racha: rachaVigente_(d), mejor: x[3], ultimo: x[4], sesiones: x[5], insignias: (d.insignias || []).length, oa: (d.insignias || []).filter(i => i.id.indexOf('oa:') === 0).map(i => i.t), repaso: (d.repaso || []).length }; });
+    return { code: x[0], monedas: x[1], racha: rachaVigente_(d), mejor: x[3], ultimo: x[4], sesiones: x[5], tienePin: !!d.pin, insignias: (d.insignias || []).length, oa: (d.insignias || []).filter(i => i.id.indexOf('oa:') === 0).map(i => i.t), repaso: (d.repaso || []).length }; });
 }
 function insigniaOA_(r) { // al calificar: nivel promedio >= 3 en un OA => insignia; nivel <= 2 => a repasar
   const lv = (r.levels || []).map(Number).filter(x => x > 0); if (!lv.length || !r.code) return;
