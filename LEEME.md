@@ -147,3 +147,25 @@ Si la cuota diaria de Gemini se agota, Robi pasa solo a Groq, luego a Cerebras y
 4. Implementar → Gestionar implementaciones → Editar → Versión nueva → Implementar.
 
 Los estudiantes ven el aviso de no escribir datos personales bajo el cuadro de respuesta.
+
+## Versión 11: más motivación y más herramientas
+
+**Estudiantes**
+- **Mi Robi:** monedas al terminar actividades (máximo 4 premiadas al día), racha de días de clases seguidos (sábados y domingos no la cortan) y tienda con colores, accesorios, ojos y fondos. Algunos objetos solo se desbloquean con racha.
+- **Insignias:** primera actividad, rachas, dibujos, idiomas, juego en vivo y una por cada OA logrado (cuando el docente revisa y el nivel promedio es 3 o más).
+- **Repaso inteligente:** lo que costó (pistas, respuesta incorrecta o nivel 1-2) vuelve a los 3 días hábiles.
+- **Practicar otra vez** al terminar. Se registra como «práctica extra» y no cuenta para la nota.
+- **Sin internet:** la actividad abierta antes queda guardada y las respuestas se envían al volver la conexión.
+
+**Profesores**
+- **Notas de 1,0 a 7,0** con exigencia de 50, 60 o 70 % y Excel para el libro de clases.
+- **📝 Word:** prueba imprimible con pauta de corrección.
+- **🎚️ 3 niveles** (base, apoyo, desafío). En el curso, escriba `apoyo` o `desafio` junto al código.
+- **📄 Desde PDF o foto:** Robi crea las preguntas a partir del material.
+- **🎮 Juego en vivo** con alternativas, PIN y QR para el proyector.
+- **Alertas tempranas** y racha de cada estudiante en Seguimiento.
+
+**Familias, dirección y UTP**
+- **📣 Comunicados** con traducción y confirmación de lectura (por código del estudiante).
+- **📅 Entrevistas:** el docente define su horario; la familia reserva con el enlace del curso y ambos reciben un correo.
+- **Cobertura curricular:** plan anual de OA por curso y vista del colegio en Administración.

@@ -43,7 +43,7 @@ const CLAVE_GROQ     = 'PEGUE_AQUI_SU_CLAVE_DE_GROQ';     // https://console.gro
 const CLAVE_CEREBRAS = 'PEGUE_AQUI_SU_CLAVE_DE_CEREBRAS'; // https://cloud.cerebras.ai  (API Keys)
 const CLAVE_MISTRAL  = 'PEGUE_AQUI_SU_CLAVE_DE_MISTRAL';  // https://console.mistral.ai/api-keys
 const RESPALDOS = [
-  { nombre: 'Groq',     url: 'https://api.groq.com/openai/v1/chat/completions', clave: CLAVE_GROQ,     modelo: 'llama-3.3-70b-versatile' },
+  { nombre: 'Groq',     url: 'https://api.groq.com/openai/v1/chat/completions', clave: CLAVE_GROQ,     modelo: 'openai/gpt-oss-120b' },
   { nombre: 'Cerebras', url: 'https://api.cerebras.ai/v1/chat/completions',     clave: CLAVE_CEREBRAS, modelo: 'gpt-oss-120b' },
   { nombre: 'Mistral',  url: 'https://api.mistral.ai/v1/chat/completions',      clave: CLAVE_MISTRAL,  modelo: 'mistral-small-latest' }
 ];
@@ -97,6 +97,27 @@ function doPost(e) {
       case 'saveCourse': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarCurso_(b.course));
       case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
       case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
+      case 'avatar': return out_(avatar_(b));
+      case 'avatarBuy': return out_(avatarComprar_(b));
+      case 'gameState': return out_(juegoEstado_(b));
+      case 'gameJoin': return out_(juegoUnirse_(b));
+      case 'gameAnswer': return out_(juegoResponder_(b));
+      case 'gameNext': return out_(juegoAvanzar_(b));
+      case 'comPublic': ssDe_('cur', b.courseId); return out_({ ok: true, rows: comLista_(b.courseId, false) });
+      case 'comRead': return out_(comLeido_(b));
+      case 'agendaFree': return out_(agendaLibres_(b));
+      case 'agendaBook': return out_(agendaReservar_(b));
+      case 'cobertura': return out_(cobertura_(b));
+    }
+    if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' });
+    switch (b.action) {
+      case 'avatares': return out_({ ok: true, rows: avatares_() });
+      case 'gameCreate': return out_(juegoCrear_(b));
+      case 'comPublish': return out_(comPublicar_(b));
+      case 'comList': return out_({ ok: true, rows: comLista_(b.courseId || '', true) });
+      case 'agendaGet': return out_({ ok: true, cfg: agendaConfig_(), rows: agendaReservas_() });
+      case 'agendaCfg': return out_(agendaGuardarConfig_(b));
+      case 'agendaCancel': return out_(agendaCancelar_(b));
     }
     return out_({ ok: false, error: 'accion' });
   } catch (err) {
@@ -218,7 +239,8 @@ function guardarResultado_(b) {
       String(r.code || '').slice(0, 20), r.profile || '', r.withParent ? 'Sí' : 'No', (r.items || []).filter(i => i.answer).length, '', 'No', '', datos]);
   } finally { lock.releaseLock(); }
   try { avisoCursoCompleto_(r.activityId); } catch (e) {}
-  return { ok: true };
+  let premio = null; try { premio = premio_(r); } catch (e) {}
+  return { ok: true, premio: premio };
 }
 
 function leerResultados_(actividad) {
@@ -310,6 +332,7 @@ function calificar_(b) {
   if (b.levels) {
     let d = {}; try { d = JSON.parse(h.getRange(i + 2, 15).getValue()); } catch (e) {}
     d.levels = b.levels; h.getRange(i + 2, 15).setValue(JSON.stringify(d).slice(0, 49000));
+    try { insigniaOA_(d); } catch (e) {}
   }
   return { ok: true };
 }
@@ -342,7 +365,7 @@ function ia_(b) {
   if (!limite_()) return { ok: false, error: 'limite' };
   const u = usoIA_(b); if (u) return u;
   const partes = [{ text: REGLAS_IA + String(b.prompt || '').slice(0, 12000) }];
-  (b.images || []).slice(0, 2).forEach(im => { const m = String(im || '').match(/^data:(image\/[a-z+]+);base64,(.+)$/); if (m) partes.push({ inlineData: { mimeType: m[1], data: m[2] } }); });
+  (b.images || []).slice(0, 3).forEach(im => { const m = String(im || '').match(/^data:(image\/[a-z+]+|application\/pdf);base64,(.+)$/); if (m) partes.push({ inlineData: { mimeType: m[1], data: m[2] } }); });
   const cuerpo = { contents: [{ role: 'user', parts: partes }],
     generationConfig: { temperature: 0.6 } };
   if (b.json) cuerpo.generationConfig.responseMimeType = 'application/json';
@@ -367,7 +390,7 @@ function ia_(b) {
       const t = openaiCompat_(R, texto, !!b.json);
       if (t) return { ok: true, text: t, via: R.nombre };
     } catch (e) {
-      if (/429|quota|rate|limit/i.test(String(e.message))) cache.put('agotado-' + R.nombre, '1', 600);
+      if (/ 40[123]:|429|quota|rate|limit/i.test(String(e.message))) cache.put('agotado-' + R.nombre, '1', 600);
     }
   }
   if (errGem) throw errGem;
@@ -381,9 +404,24 @@ function openaiCompat_(R, texto, json) {
   const r = UrlFetchApp.fetch(R.url, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     headers: { Authorization: 'Bearer ' + R.clave }, payload: JSON.stringify(cuerpo) });
   const code = r.getResponseCode();
+  if (code === 404 && !R._probado) { // el modelo ya no existe: elegir otro disponible y reintentar una vez
+    R._probado = true; const m = modeloDisponible_(R); if (m) { R.modelo = m; return openaiCompat_(R, texto, json); }
+  }
   if (code !== 200) throw new Error(R.nombre + ' ' + code + ': ' + r.getContentText().slice(0, 200));
   const j = JSON.parse(r.getContentText());
   return String(((((j.choices || [])[0]) || {}).message || {}).content || '');
+}
+
+function modeloDisponible_(R) {
+  const c = CacheService.getScriptCache(); const k = 'modelo-' + R.nombre; const g = c.get(k); if (g) return g;
+  try {
+    const r = UrlFetchApp.fetch(R.url.replace('/chat/completions', '/models'), { muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + R.clave } });
+    const ids = (JSON.parse(r.getContentText()).data || []).map(m => m.id).filter(id => !/whisper|tts|guard|embed|audio|vision|ocr|moderation/i.test(id));
+    const pref = ['gpt-oss-120b', 'llama-3.3-70b', 'llama-4', 'qwen', 'mistral-small', 'mistral-medium', 'llama'];
+    for (const p of pref) { const f = ids.find(id => id.indexOf(p) >= 0); if (f) { c.put(k, f, 21600); return f; } }
+    if (ids[0]) { c.put(k, ids[0], 21600); return ids[0]; }
+  } catch (e) {}
+  return '';
 }
 
 // Ejecute esta función desde el editor para comprobar qué servicios de IA responden.
@@ -392,7 +430,7 @@ function probarIA() {
   try { gemini_(MODELO_TEXTO, { contents: [{ role: 'user', parts: [{ text: 'Di solo: ok' }] }] }); out.push('Gemini: OK'); } catch (e) { out.push('Gemini: ' + e.message); }
   RESPALDOS.forEach(R => {
     if (!R.clave || R.clave.indexOf('PEGUE') === 0) { out.push(R.nombre + ': sin clave'); return; }
-    try { openaiCompat_(R, 'Di solo: ok', false); out.push(R.nombre + ': OK'); } catch (e) { out.push(R.nombre + ': ' + e.message); }
+    try { openaiCompat_(R, 'Di solo: ok', false); out.push(R.nombre + ': OK (' + R.modelo + ')'); } catch (e) { out.push(R.nombre + ': ' + e.message); }
   });
   Logger.log(out.join('\n'));
   return out;
@@ -600,4 +638,237 @@ function resumenSemanal() {
     txt += '\nEn Robi Escuela → Resultados puede ver los errores frecuentes de cada actividad.\n\nRobi Escuela\n(Puede desactivar este resumen en Ajustes.)';
     try { MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Resumen semanal de Robi Escuela', body: txt }); } catch (e) {}
   });
+}
+
+// ================= Estudiantes: monedas, rachas, avatar, insignias y repaso =================
+const ENC_AVA = ['Código estudiante', 'Monedas', 'Racha (días)', 'Mejor racha', 'Último día', 'Sesiones', 'Datos (no editar)'];
+// Precios y requisitos del catálogo (la apariencia de cada objeto está en la app).
+const CATALOGO = {
+  'c-menta': [0, 0], 'c-cielo': [40, 0], 'c-lavanda': [40, 0], 'c-durazno': [40, 0], 'c-limon': [40, 0], 'c-coral': [60, 0],
+  'c-grafito': [0, 7], 'c-oro': [0, 15], 'c-arcoiris': [0, 30], 'c-galaxia': [300, 0],
+  'a-nada': [0, 0], 'a-gorro': [40, 0], 'a-mono': [40, 0], 'a-gorra': [50, 0], 'a-lentes': [60, 0], 'a-audifonos': [80, 0], 'a-vikingo': [100, 0],
+  'a-birrete': [120, 0], 'a-mago': [150, 0], 'a-corona': [200, 0], 'a-astronauta': [250, 0], 'a-llama': [0, 3], 'a-rayo': [0, 10],
+  'o-negro': [0, 0], 'o-azul': [30, 0], 'o-verde': [30, 0], 'o-morado': [30, 0], 'o-dorado': [0, 5],
+  'f-nada': [0, 0], 'f-estrellas': [60, 0], 'f-burbujas': [60, 0], 'f-confeti': [80, 0], 'f-aurora': [120, 0], 'f-fuego': [0, 20]
+};
+const RACHA_HITOS = [3, 5, 7, 10, 15, 20, 30, 50, 100];
+function avaLeer_(code) {
+  code = String(code || '').trim().toUpperCase().slice(0, 20); if (!code) return null;
+  const h = hoja_('Avatares', ENC_AVA); const n = h.getLastRow();
+  const codes = n > 1 ? h.getRange(2, 1, n - 1, 1).getValues().map(x => String(x[0]).toUpperCase()) : [];
+  const i = codes.indexOf(code);
+  let d = { monedas: 0, racha: 0, mejor: 0, ultimo: '', sesiones: 0, hoy: '', hoyN: 0, owned: [], equip: {}, insignias: [], repaso: [] };
+  if (i >= 0) { try { d = Object.assign(d, JSON.parse(h.getRange(i + 2, 7).getValue())); } catch (e) {} }
+  return { h: h, fila: i >= 0 ? i + 2 : 0, code: code, d: d };
+}
+function avaGuardar_(a) {
+  const d = a.d; const fila = [a.code, d.monedas, d.racha, d.mejor, d.ultimo, d.sesiones, JSON.stringify(d).slice(0, 49000)];
+  if (a.fila) a.h.getRange(a.fila, 1, 1, fila.length).setValues([fila]); else { a.h.appendRow(fila); a.fila = a.h.getLastRow(); }
+}
+function diaHabilAnterior_(ymd) {
+  const d = new Date(ymd + 'T12:00:00'); do { d.setDate(d.getDate() - 1); } while (d.getDay() === 0 || d.getDay() === 6);
+  return Utilities.formatDate(d, 'America/Santiago', 'yyyy-MM-dd');
+}
+function rachaVigente_(d) { const hoy = hoy_(); return d.ultimo === hoy || d.ultimo === diaHabilAnterior_(hoy) ? d.racha : 0; }
+function avaPublico_(a) {
+  const d = a.d; const hoy = hoy_();
+  return { code: a.code, monedas: d.monedas, racha: rachaVigente_(d), mejor: d.mejor, sesiones: d.sesiones, owned: d.owned, equip: d.equip,
+    insignias: d.insignias, repaso: (d.repaso || []).filter(x => !x.due || x.due <= hoy).slice(0, 8), catalogo: CATALOGO };
+}
+function premio_(r) {
+  if (!r.code || r.preview) return null;
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const a = avaLeer_(r.code); if (!a) return null; const d = a.d; const hoy = hoy_(); const antes = rachaVigente_(d);
+    if (d.ultimo !== hoy) { d.racha = d.ultimo === diaHabilAnterior_(hoy) ? d.racha + 1 : 1; d.ultimo = hoy; }
+    d.mejor = Math.max(d.mejor || 0, d.racha); d.sesiones = (d.sesiones || 0) + 1;
+    if (d.hoy !== hoy) { d.hoy = hoy; d.hoyN = 0; }
+    d.hoyN++;
+    const respondidas = (r.items || []).filter(i => i.answer).length;
+    let ganadas = 0;
+    if (d.hoyN <= 4 && respondidas) ganadas = 10 + Math.min(10, (r.stars || respondidas) * 2) + Math.min(10, d.racha);
+    d.monedas += ganadas;
+    const nuevas = [];
+    const ins = (id, t, e) => { if (!d.insignias.some(x => x.id === id)) { const x = { id: id, t: t, e: e, f: hoy }; d.insignias.push(x); nuevas.push(x); } };
+    if (d.sesiones === 1) ins('primera', 'Primera actividad', '🎒');
+    if (d.sesiones === 10) ins('diez', '10 actividades', '🔟');
+    if (d.sesiones === 50) ins('cincuenta', '50 actividades', '🏅');
+    RACHA_HITOS.forEach(n => { if (d.racha >= n) ins('racha' + n, 'Racha de ' + n + ' días', '🔥'); });
+    if (r.lang && r.lang !== 'es') ins('idioma', 'Aprende en dos idiomas', '🌎');
+    if ((r.items || []).some(i => i.image)) ins('artista', 'Respondió con un dibujo o foto', '🎨');
+    // repaso inteligente: lo que costó vuelve en 2 días hábiles
+    if (r.repaso) { // repaso hecho: si casi todo salió bien se quita; si no, vuelve en unos días
+      const qs = r.repasoQs || []; const malas = (r.items || []).filter(i => i.correct === false).length;
+      const due = diaHabilAnterior_(Utilities.formatDate(new Date(Date.now() + 5 * 864e5), 'America/Santiago', 'yyyy-MM-dd'));
+      d.repaso = d.repaso.filter(x => { if (qs.indexOf(x.q) < 0) return true; if (malas <= 1 || (x.n || 0) >= 2) return false; x.due = due; x.n = (x.n || 0) + 1; return true; });
+      if (!d.insignias.some(x => x.id === 'repaso')) { const x = { id: 'repaso', t: 'Repasó lo que le costaba', e: '🧠', f: hoy }; d.insignias.push(x); nuevas.push(x); }
+    } else {
+      (r.items || []).forEach(it => { if (!it.q) return; if (it.correct === false || (it.hints || 0) + (it.reform || 0) >= 2) avaRepasar_(d, { q: String(it.q).slice(0, 400), c: String(it.c || '').slice(0, 300), t: r.title || '', s: r.subject || '' }); });
+    }
+    avaGuardar_(a);
+    return { ganadas: ganadas, monedas: d.monedas, racha: d.racha, antes: antes, mejor: d.mejor, nuevas: nuevas, topeDiario: d.hoyN > 4 };
+  } catch (e) { return null; } finally { lock.releaseLock(); }
+}
+function avaRepasar_(d, item) {
+  if (d.repaso.some(x => x.q === item.q)) return;
+  item.due = diaHabilAnterior_(Utilities.formatDate(new Date(Date.now() + 3 * 864e5), 'America/Santiago', 'yyyy-MM-dd'));
+  d.repaso.push(item); if (d.repaso.length > 30) d.repaso.splice(0, d.repaso.length - 30);
+}
+function avatar_(b) {
+  ssDe_('act', b.act); const a = avaLeer_(b.code); if (!a) return { ok: false, error: 'codigo' };
+  const act = leerActividades_().find(x => x.id === b.act); if (act && (act.codes || []).length && !act.codes.some(c => String(c.code).toUpperCase() === a.code)) return { ok: false, error: 'codigo' };
+  return { ok: true, avatar: avaPublico_(a) };
+}
+function avatarComprar_(b) {
+  ssDe_('act', b.act); const item = String(b.item || ''); const cat = CATALOGO[item]; if (!cat) return { ok: false, error: 'item' };
+  const lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    const a = avaLeer_(b.code); if (!a) return { ok: false, error: 'codigo' }; const d = a.d;
+    const act = leerActividades_().find(x => x.id === b.act); if (act && (act.codes || []).length && !act.codes.some(c => String(c.code).toUpperCase() === a.code)) return { ok: false, error: 'codigo' };
+    const tiene = d.owned.indexOf(item) >= 0 || (cat[0] === 0 && cat[1] === 0);
+    if (!tiene) {
+      if (cat[1] && Math.max(d.mejor || 0, rachaVigente_(d)) < cat[1]) return { ok: false, error: 'racha', falta: cat[1] };
+      if (cat[0]) { if (d.monedas < cat[0]) return { ok: false, error: 'monedas' }; d.monedas -= cat[0]; }
+      d.owned.push(item);
+    }
+    if (b.equip) d.equip[item.split('-')[0]] = item;
+    avaGuardar_(a); return { ok: true, avatar: avaPublico_(a) };
+  } finally { lock.releaseLock(); }
+}
+function avatares_() { // para el profesor
+  const h = hoja_('Avatares', ENC_AVA); const n = h.getLastRow(); if (n < 2) return [];
+  return h.getRange(2, 1, n - 1, ENC_AVA.length).getValues().map(x => { let d = {}; try { d = JSON.parse(x[6]); } catch (e) {}
+    return { code: x[0], monedas: x[1], racha: rachaVigente_(d), mejor: x[3], ultimo: x[4], sesiones: x[5], insignias: (d.insignias || []).length, oa: (d.insignias || []).filter(i => i.id.indexOf('oa:') === 0).map(i => i.t), repaso: (d.repaso || []).length }; });
+}
+function insigniaOA_(r) { // al calificar: nivel promedio >= 3 en un OA => insignia; nivel <= 2 => a repasar
+  const lv = (r.levels || []).map(Number).filter(x => x > 0); if (!lv.length || !r.code) return;
+  const a = avaLeer_(r.code); if (!a) return; const d = a.d; const prom = lv.reduce((p, q) => p + q, 0) / lv.length;
+  if (r.oa && prom >= 3) { const id = 'oa:' + String(r.oa).slice(0, 60); if (!d.insignias.some(x => x.id === id)) { d.insignias.push({ id: id, t: String(r.oa).split(':')[0].slice(0, 80), e: '🎓', f: hoy_(), largo: String(r.oa).slice(0, 220) }); d.monedas += 25; } }
+  (r.items || []).forEach((it, k) => { if (Number((r.levels || [])[k]) && Number(r.levels[k]) <= 2) avaRepasar_(d, { q: String(it.q || '').slice(0, 400), c: String(it.c || '').slice(0, 300), t: r.title || '', s: r.subject || '' }); });
+  avaGuardar_(a);
+}
+
+// ================= Juego en vivo (tipo concurso, en el proyector) =================
+function juegoCache_() { return CacheService.getScriptCache(); }
+function juegoLeer_(pin) { try { return JSON.parse(juegoCache_().get('juego-' + pin) || 'null'); } catch (e) { return null; } }
+function juegoGuardar_(g) { juegoCache_().put('juego-' + g.pin, JSON.stringify(g), 21600); }
+function juegoCrear_(b) {
+  const qs = (b.preguntas || []).slice(0, 20).map(q => ({ q: String(q.q || '').slice(0, 300), o: (q.o || []).slice(0, 4).map(x => String(x).slice(0, 120)), k: Number(q.k) || 0 }));
+  if (!qs.length) return { ok: false, error: 'preguntas' };
+  let pin; do { pin = String(Math.floor(100000 + Math.random() * 900000)); } while (juegoLeer_(pin));
+  const g = { pin: pin, owner: String(b.key).slice(0, 80), act: b.act || '', titulo: String(b.titulo || 'Juego').slice(0, 120), qs: qs, i: -1, fase: 'sala', t0: 0, dur: Math.max(10, Math.min(60, Number(b.dur) || 20)), jug: {}, resp: {} , codes: (b.codes || []).map(c => String(c).toUpperCase()).slice(0, 80) };
+  juegoGuardar_(g); return { ok: true, pin: pin };
+}
+function juegoEstado_(b) { // estudiantes y proyector consultan
+  const g = juegoLeer_(b.pin); if (!g) return { ok: false, error: 'pin' };
+  const q = g.i >= 0 ? g.qs[g.i] : null; const resp = g.resp[g.i] || {};
+  const o = { ok: true, titulo: g.titulo, fase: g.fase, i: g.i, n: g.qs.length, dur: g.dur, resta: g.fase === 'pregunta' ? Math.max(0, g.dur - Math.floor((Date.now() - g.t0) / 1000)) : 0,
+    jugadores: Object.keys(g.jug).length, respondieron: Object.keys(resp).length };
+  if (q) { o.q = q.q; o.o = q.o; }
+  if (g.fase === 'resultado' && q) { o.k = q.k; o.cuenta = q.o.map((_, j) => Object.keys(resp).filter(c => resp[c].o === j).length); }
+  if (g.fase === 'resultado' || g.fase === 'fin') o.top = Object.keys(g.jug).map(c => ({ c: c, p: g.jug[c] })).sort((x, y) => y.p - x.p).slice(0, 5);
+  if (b.code) { const c = String(b.code).toUpperCase(); o.mio = { p: g.jug[c] || 0, r: resp[c] || null }; if (g.fase === 'fin') o.mio.lugar = Object.keys(g.jug).sort((x, y) => g.jug[y] - g.jug[x]).indexOf(c) + 1; }
+  return o;
+}
+function juegoUnirse_(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const g = juegoLeer_(b.pin); if (!g) return { ok: false, error: 'pin' }; const c = String(b.code || '').trim().toUpperCase().slice(0, 20); if (!c) return { ok: false, error: 'codigo' };
+    if (g.codes.length && g.codes.indexOf(c) < 0) return { ok: false, error: 'codigo' };
+    if (!(c in g.jug)) g.jug[c] = 0; juegoGuardar_(g); return { ok: true, titulo: g.titulo }; } finally { lock.releaseLock(); }
+}
+function juegoResponder_(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const g = juegoLeer_(b.pin); if (!g || g.fase !== 'pregunta' || Number(b.i) !== g.i) return { ok: false, error: 'tarde' };
+    const c = String(b.code || '').toUpperCase(); if (!(c in g.jug)) return { ok: false, error: 'codigo' };
+    const resp = g.resp[g.i] = g.resp[g.i] || {}; if (resp[c]) return { ok: true, ya: true };
+    const seg = (Date.now() - g.t0) / 1000; if (seg > g.dur + 2) return { ok: false, error: 'tarde' };
+    const bien = Number(b.o) === g.qs[g.i].k; const pts = bien ? Math.round(500 + 500 * Math.max(0, 1 - seg / g.dur)) : 0;
+    resp[c] = { o: Number(b.o), p: pts }; g.jug[c] += pts; juegoGuardar_(g); return { ok: true }; } finally { lock.releaseLock(); }
+}
+function juegoAvanzar_(b) { // solo quien lo creó
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const g = juegoLeer_(b.pin); if (!g) return { ok: false, error: 'pin' }; if (String(b.key).slice(0, 80) !== g.owner) return { ok: false, error: 'clave' };
+    if (b.paso === 'resultado') g.fase = 'resultado';
+    else if (g.i + 1 >= g.qs.length) { g.fase = 'fin'; if (!g.premiado && g.act) { g.premiado = true; try { premiarJuego_(g); } catch (e) {} } }
+    else { g.i++; g.fase = 'pregunta'; g.t0 = Date.now(); }
+    juegoGuardar_(g); return juegoEstado_({ pin: g.pin }); } finally { lock.releaseLock(); }
+}
+function premiarJuego_(g) {
+  ssDe_('act', g.act); const orden = Object.keys(g.jug).sort((x, y) => g.jug[y] - g.jug[x]);
+  orden.forEach((c, k) => { const a = avaLeer_(c); if (!a) return; a.d.monedas += 5 + (k === 0 ? 15 : k === 1 ? 10 : k === 2 ? 5 : 0); if (k < 3 && !a.d.insignias.some(x => x.id === 'podio')) a.d.insignias.push({ id: 'podio', t: 'Podio en un juego en vivo', e: '🏆', f: hoy_() }); avaGuardar_(a); });
+}
+
+// ================= Comunicados a las familias =================
+const ENC_COM = ['Fecha', 'ID', 'ID curso', 'Curso', 'Título', 'Mensaje', 'Leído por', 'Datos (no editar)'];
+function comPublicar_(b) {
+  const c = b.com || {}; if (!c.courseId || !c.title) return { ok: false, error: 'datos' };
+  const id = 'm' + Date.now().toString(36);
+  const d = { id: id, courseId: c.courseId, course: String(c.course || '').slice(0, 80), title: String(c.title).slice(0, 160), body: String(c.body || '').slice(0, 5000), tr: c.tr || {}, needAck: c.needAck !== false, date: new Date().toISOString() };
+  hoja_('Comunicados', ENC_COM).appendRow([new Date(), id, d.courseId, d.course, d.title, d.body, '', JSON.stringify(d).slice(0, 49000)]);
+  return { ok: true, id: id };
+}
+function comLista_(courseId, conLecturas) {
+  const h = hoja_('Comunicados', ENC_COM); const n = h.getLastRow(); if (n < 2) return [];
+  return h.getRange(2, 1, n - 1, ENC_COM.length).getValues().filter(x => !courseId || x[2] === courseId).map(x => { let d = {}; try { d = JSON.parse(x[7]); } catch (e) {}
+    const leidos = String(x[6] || '').split(',').filter(Boolean); if (conLecturas) d.leidos = leidos; else d.nLeidos = leidos.length; return d; }).reverse().slice(0, 40);
+}
+function comLeido_(b) {
+  ssDe_('cur', b.courseId); const h = hoja_('Comunicados', ENC_COM); const n = h.getLastRow(); if (n < 2) return { ok: false };
+  const ids = h.getRange(2, 2, n - 1, 1).getValues().map(x => x[0]); const i = ids.indexOf(b.id); if (i < 0) return { ok: false };
+  const code = String(b.code || '').trim().toUpperCase().slice(0, 20); if (!code) return { ok: false, error: 'codigo' };
+  const cur = leerCursos_().find(x => x.id === b.courseId); if (cur && (cur.students || []).length && !cur.students.some(s => String(s.code).toUpperCase() === code)) return { ok: false, error: 'codigo' };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const cel = h.getRange(i + 2, 7); const l = String(cel.getValue() || '').split(',').filter(Boolean); if (l.indexOf(code) < 0) { l.push(code); cel.setValue(l.join(',')); } } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
+// ================= Entrevistas con apoderados =================
+const ENC_AGE = ['Fecha reserva', 'ID', 'Día y hora', 'Código estudiante', 'Correo apoderado', 'Motivo', 'Estado', 'Datos (no editar)'];
+function correoDocente_() { return SS_ ? (props_().getProperty('sse:' + SS_.getId()) || '') : duenoEmail_(); }
+function agendaConfig_() { const h = hoja_('Agenda', ENC_AGE); const v = h.getRange(1, 10).getValue(); try { return JSON.parse(v || '{}'); } catch (e) { return {}; } }
+function agendaGuardarConfig_(b) {
+  const cfg = { dias: (b.cfg.dias || []).map(Number).filter(x => x >= 1 && x <= 5), desde: String(b.cfg.desde || '08:00').slice(0, 5), hasta: String(b.cfg.hasta || '09:30').slice(0, 5), min: Math.max(10, Math.min(60, Number(b.cfg.min) || 20)), lugar: String(b.cfg.lugar || '').slice(0, 120), activa: b.cfg.activa !== false };
+  const h = hoja_('Agenda', ENC_AGE); h.getRange(1, 9).setValue('Configuración'); h.getRange(1, 10).setValue(JSON.stringify(cfg)); return { ok: true };
+}
+function agendaReservas_() { const h = hoja_('Agenda', ENC_AGE); const n = h.getLastRow(); if (n < 2) return [];
+  return h.getRange(2, 1, n - 1, 8).getValues().filter(x => x[1]).map(x => ({ id: x[1], slot: x[2], code: x[3], email: x[4], motivo: x[5], estado: x[6] })); }
+function agendaLibres_(b) {
+  ssDe_('cur', b.courseId); const cfg = agendaConfig_(); if (!cfg.activa || !(cfg.dias || []).length) return { ok: true, libres: [], cfg: cfg };
+  const tomados = {}; agendaReservas_().filter(r => r.estado !== 'Cancelada').forEach(r => tomados[r.slot] = 1);
+  const libres = []; const hm = s => { const p = s.split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+  for (let k = 1; k <= 21; k++) { const d = new Date(Date.now() + k * 864e5); const dow = Number(Utilities.formatDate(d, 'America/Santiago', 'u')); if (cfg.dias.indexOf(dow) < 0) continue;
+    const ymd = Utilities.formatDate(d, 'America/Santiago', 'yyyy-MM-dd');
+    for (let m = hm(cfg.desde); m + cfg.min <= hm(cfg.hasta); m += cfg.min) { const s = ymd + ' ' + ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); if (!tomados[s]) libres.push(s); } }
+  return { ok: true, libres: libres.slice(0, 60), cfg: { min: cfg.min, lugar: cfg.lugar } };
+}
+function agendaReservar_(b) {
+  const libres = agendaLibres_(b); if (libres.libres.indexOf(b.slot) < 0) return { ok: false, error: 'tomado' };
+  const code = String(b.code || '').trim().toUpperCase().slice(0, 20); const cur = leerCursos_().find(x => x.id === b.courseId);
+  if (!code || (cur && (cur.students || []).length && !cur.students.some(s => String(s.code).toUpperCase() === code))) return { ok: false, error: 'codigo' };
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 120); const motivo = String(b.motivo || '').slice(0, 500);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { if (agendaReservas_().some(r => r.slot === b.slot && r.estado !== 'Cancelada')) return { ok: false, error: 'tomado' };
+    hoja_('Agenda', ENC_AGE).appendRow([new Date(), 'r' + Date.now().toString(36), b.slot, code, email, motivo, 'Reservada', JSON.stringify({ course: cur ? cur.name : '' })]); } finally { lock.releaseLock(); }
+  const lugar = libres.cfg.lugar ? ' en ' + libres.cfg.lugar : '';
+  const doc = correoDocente_();
+  try { if (doc && doc !== 'admin') MailApp.sendEmail({ to: doc, name: 'Robi Escuela', subject: 'Nueva entrevista reservada: ' + b.slot, body: 'Hola:\n\nSe reservó una entrevista para el ' + b.slot + lugar + '.\nEstudiante (código): ' + code + (cur ? ' · ' + cur.name : '') + (motivo ? '\nMotivo: ' + motivo : '') + (email ? '\nCorreo del apoderado: ' + email : '') + '\n\nPuede verla en Robi Escuela → Cursos → Entrevistas.\n\nRobi Escuela' }); } catch (e) {}
+  try { if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) MailApp.sendEmail({ to: email, name: 'Robi Escuela', subject: 'Entrevista confirmada: ' + b.slot, body: 'Hola:\n\nSu entrevista quedó reservada para el ' + b.slot + lugar + (cur ? ' (' + cur.name + ')' : '') + '.\nSi no puede asistir, avise al profesor o profesora.\n\nRobi Escuela' }); } catch (e) {}
+  return { ok: true };
+}
+function agendaCancelar_(b) { const h = hoja_('Agenda', ENC_AGE); const n = h.getLastRow(); if (n < 2) return { ok: false };
+  const ids = h.getRange(2, 2, n - 1, 1).getValues().map(x => x[0]); const i = ids.indexOf(b.id); if (i < 0) return { ok: false }; h.getRange(i + 2, 7).setValue('Cancelada'); return { ok: true }; }
+
+// ================= Cobertura curricular (dirección / UTP) =================
+function cobertura_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const all = props_().getProperties(); const filas = [];
+  const hojas = Object.keys(all).filter(k => k.indexOf('prof:') === 0).map(k => [k.slice(5), all[k]]); hojas.push(['(planilla principal)', null]);
+  hojas.forEach(([email, id]) => {
+    SS_ = id ? abrirSS_(id) : null; if (id && !SS_) return;
+    let acts = [], cursos = [], res = []; try { acts = leerActividades_(); cursos = leerCursos_(); res = leerResultados_(); } catch (e) { return; }
+    const n = {}; res.forEach(r => { const k = r.data && r.data.activityId; if (k) n[k] = (n[k] || 0) + 1; });
+    acts.filter(a => !a.demo).forEach(a => filas.push({ docente: email, curso: a.course || '', nivel: a.level || '', asignatura: a.subject || '', oa: a.oa || '', titulo: a.title || '', sesiones: n[a.id] || 0 }));
+    cursos.forEach(c => (c.oaPlan || []).forEach(o => filas.push({ docente: email, curso: c.name, nivel: c.level, asignatura: c.subjectPlan || '', oa: o, plan: true })));
+  });
+  SS_ = null; return { ok: true, rows: filas };
 }
