@@ -169,3 +169,11 @@ Los estudiantes ven el aviso de no escribir datos personales bajo el cuadro de r
 - **📣 Comunicados** con traducción y confirmación de lectura (por código del estudiante).
 - **📅 Entrevistas:** el docente define su horario; la familia reserva con el enlace del curso y ambos reciben un correo.
 - **Cobertura curricular:** plan anual de OA por curso y vista del colegio en Administración.
+
+## Versión 13: actividades listas
+
+- **172 actividades de práctica** de prekínder a 4.º medio, 2 por asignatura y nivel, alineadas con las Bases Curriculares. Cada una trae su objetivo y 3 preguntas con lo que se espera.
+- **Estudiantes:** *Soy estudiante → Practicar por mi cuenta*. Eligen curso y asignatura y entran con un apodo. Ganan monedas y racha en su dispositivo, y no necesitan el enlace del profesor. Estas prácticas no llegan al profesor.
+- **Familias:** ya no necesitan enlace ni clave. Por defecto usan «Robi del colegio» y ven *Actividades listas* según el curso de su hijo o hija.
+- **Profesores:** en *Biblioteca → Actividades listas de Robi* pueden probarlas o copiarlas para adaptarlas y ver los resultados.
+- **Límite de la práctica libre:** 3000 usos de IA al día en total para todo el colegio (`LIMITE_IA_LIBRE_DIA`, o la propiedad `limiteLibre`), para que no se agote la cuota de los profesores.

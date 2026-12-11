@@ -36,6 +36,7 @@ const MAX_IA_POR_10_MIN = 600; // límite de seguridad para que nadie abuse de s
 // y este script les crea su propia planilla en su Drive, compartida con ellos.
 const DOMINIOS_PERMITIDOS = ''; // ej. 'blestgana.cl' para aceptar solo correos del colegio; vacío = cualquier correo
 const LIMITE_IA_PROFESOR_DIA = 2000; // consultas de IA por profesor al día (se puede cambiar en el panel de administración)
+const LIMITE_IA_LIBRE_DIA = 3000;     // práctica libre de estudiantes y familias (actividades listas), en total para todo el colegio, al día
 
 // Respaldos gratuitos (opcionales): si Gemini se agota, Robi usa el siguiente que tenga clave.
 // Solo para texto (preguntas, actividades, retroalimentación). Imágenes y voz siguen con Gemini.
@@ -478,7 +479,12 @@ function limiteDia_() { const v = Number(props_().getProperty('limiteDia')); ret
 function usoIA_(b) {
   let email = b.tk ? emailDeClave_(b.tk) : '';
   if (!email && b.act) email = props_().getProperty('acte:' + b.act) || '';
-  if (!email || email === 'admin' || email === duenoEmail_()) return null;
+  if (email === 'admin' || email === duenoEmail_()) return null;
+  if (!email) { // práctica libre (actividades listas, familias sin enlace, actividades sin profesor registrado)
+    const kl = 'uso:' + hoy_() + ':libre'; const nl = Number(props_().getProperty(kl) || 0);
+    if (nl >= (Number(props_().getProperty('limiteLibre')) || LIMITE_IA_LIBRE_DIA)) return { ok: false, error: 'limite_libre' };
+    props_().setProperty(kl, String(nl + 1)); return null;
+  }
   if (meta_(email).blocked) return { ok: false, error: 'bloqueado' };
   const k = 'uso:' + hoy_() + ':' + email; const n = Number(props_().getProperty(k) || 0);
   if (n >= limiteDia_()) return { ok: false, error: 'limite_prof' };
