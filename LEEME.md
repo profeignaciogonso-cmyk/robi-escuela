@@ -188,3 +188,15 @@ Los estudiantes ven el aviso de no escribir datos personales bajo el cuadro de r
 - **📝 Ensayos tipo SIMCE y PAES:** preguntas originales por eje, con corrección automática y explicaciones. También hay un ensayo rápido en la práctica libre.
 - **🔗 Práctica libre del curso:** con el enlace del curso, la práctica del estudiante llega al profesor y sus monedas lo siguen en cualquier dispositivo.
 - **Pictogramas ARASAAC:** apoyo visual y agenda visual. Se activan solos con el perfil CEA y en prekínder y kínder, o en el panel de accesibilidad.
+
+## Versión 15: piloto seguro
+
+- **💬 Reportar un problema o sugerencia:** botón flotante. Llega al correo del dueño y a la hoja «Comentarios» de la planilla principal, con la pantalla y el tipo de dispositivo. Sin datos de estudiantes.
+- **💾 Respaldo:** en Ajustes, descargar todo (actividades, cursos y resultados) o restaurar desde un archivo. Las claves no se incluyen.
+- **🔒 Privacidad y familias** (en cada curso):
+  - Borrar los datos de un estudiante: resultados, dibujos y fotos, monedas, reservas y autorización. Queda anotado en «Registro de borrados».
+  - Ver y registrar autorizaciones, en línea o en papel.
+- **🗓️ Borrado automático al cierre del año:** en Administración. Borra los resultados de años anteriores de todos los profesores en la fecha que se elija.
+- **🎯 Reto semanal del curso:** meta colectiva configurable al editar el curso. Si el curso la cumple, todos ganan 20 monedas y una insignia.
+- **🤔 Pregúntale a Robi:** ayuda con tareas (también con foto) que guía con pistas sin dar la respuesta. Está en la práctica libre y en la vista de apoderados.
+- **🔔 Avisos al correo:** las familias se suscriben con el enlace del curso. Les llegan los comunicados y los avisos de actividades («📣 Avisar a familias»). Gmail permite cerca de 100 correos al día.

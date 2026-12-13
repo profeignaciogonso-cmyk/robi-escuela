@@ -59,6 +59,7 @@ function doGet(e) {
   if (p.action === 'course') { ssDe_('cur', p.id); const c = leerCursos_().find(x => x.id === p.id); return out_(c ? { ok: true, course: { id: c.id, name: c.name, level: c.level, topics: c.topics || [] } } : { ok: false, error: 'no encontrado' }); }
   if (p.action === 'activity') { ssDe_('act', p.id); const a = leerActividades_().find(x => x.id === p.id); return out_(a ? { ok: true, activity: a } : { ok: false, error: 'no encontrada' }); }
   if (!claveOk_(p.key)) return out_({ ok: false, error: 'clave' });
+  if (p.action === 'unsub') return out_(desuscribir_(p));
   if (p.action === 'results') return out_({ ok: true, rows: leerResultados_(p.activity) });
   if (p.action === 'activities') return out_({ ok: true, rows: leerActividades_() });
   if (p.action === 'courses') return out_({ ok: true, rows: leerCursos_() });
@@ -99,6 +100,11 @@ function doPost(e) {
       case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
       case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
       case 'avatar': return out_(avatar_(b));
+      case 'feedback': return out_(comentario_(b));
+      case 'consentir': ssDe_('cur', b.courseId); return out_(consentir_(b, false));
+      case 'suscribir': ssDe_('cur', b.courseId); return out_(suscribir_(b));
+      case 'retoCurso': { if (b.courseId) ssDe_('cur', b.courseId); else ssDe_('act', b.act); const act = b.act ? leerActividades_().find(x => x.id === b.act) : null;
+        const cu = b.courseId ? leerCursos_().find(x => x.id === b.courseId) : cursoDeCodigo_(b.code, act); return out_({ ok: true, reto: retoEstado_(cu) }); }
       case 'libreInfo': { ssDe_('cur', b.course); const cu = leerCursos_().find(x => x.id === b.course); if (!cu) return out_({ ok: false, error: 'curso' });
         const st = cu.students || []; const ej = st[0] ? String(st[0].code).replace(/\d/g, '0') : '';
         return out_({ ok: true, name: cu.name, level: cu.level, ejemplo: ej, valido: b.code ? st.some(s => String(s.code).toUpperCase() === String(b.code).toUpperCase()) : undefined }); }
@@ -121,6 +127,12 @@ function doPost(e) {
         try { insigniaOA_(Object.assign({}, r, { levels: [] })); } catch (e) {}
         return out_({ ok: true }); }
       case 'avatarPinReset': return out_(avatarPinReset_(b));
+      case 'borrarEstudiante': return out_(borrarEstudiante_(b));
+      case 'retencionGet': return out_(retencionGet_(b));
+      case 'retencionSet': return out_(retencionSet_(b));
+      case 'consentDocente': return out_(consentir_(b, true));
+      case 'consentList': return out_({ ok: true, map: consentimientos_(b.courseId), reto: retoEstado_(leerCursos_().find(x => x.id === b.courseId)) });
+      case 'avisar': { const n = avisarFamilias_(b.courseId, String(b.titulo || '').slice(0, 150), String(b.texto || '').slice(0, 3000), String(b.link || '').slice(0, 500)); return out_({ ok: true, enviados: n }); }
       case 'vacGet': return out_(vacGet_(b));
       case 'vacSet': return out_(vacSet_(b));
       case 'gameCreate': return out_(juegoCrear_(b));
@@ -254,7 +266,8 @@ function guardarResultado_(b) {
   } finally { lock.releaseLock(); }
   try { avisoCursoCompleto_(r.activityId); } catch (e) {}
   let premio = null; try { premio = premio_(r); } catch (e) {}
-  return { ok: true, premio: premio };
+  let reto = null; try { reto = retoSumar_(r); } catch (e) {}
+  return { ok: true, premio: premio, reto: reto };
 }
 
 function leerResultados_(actividad) {
@@ -854,7 +867,8 @@ function comPublicar_(b) {
   const id = 'm' + Date.now().toString(36);
   const d = { id: id, courseId: c.courseId, course: String(c.course || '').slice(0, 80), title: String(c.title).slice(0, 160), body: String(c.body || '').slice(0, 5000), tr: c.tr || {}, needAck: c.needAck !== false, date: new Date().toISOString() };
   hoja_('Comunicados', ENC_COM).appendRow([new Date(), id, d.courseId, d.course, d.title, d.body, '', JSON.stringify(d).slice(0, 49000)]);
-  return { ok: true, id: id };
+  let enviados = 0; try { enviados = avisarFamilias_(d.courseId, 'Comunicado: ' + d.title, d.body + Object.keys(d.tr || {}).map(k => '\n\n— ' + (d.tr[k].title || '') + '\n' + (d.tr[k].body || '')).join(''), String(c.link || '')); } catch (e) {}
+  return { ok: true, id: id, enviados: enviados };
 }
 function comLista_(courseId, conLecturas) {
   const h = hoja_('Comunicados', ENC_COM); const n = h.getLastRow(); if (n < 2) return [];
@@ -920,4 +934,96 @@ function cobertura_(b) {
     cursos.forEach(c => (c.oaPlan || []).forEach(o => filas.push({ docente: email, curso: c.name, nivel: c.level, asignatura: c.subjectPlan || '', oa: o, plan: true })));
   });
   SS_ = null; return { ok: true, rows: filas };
+}
+
+// ================= v15: comentarios, privacidad, consentimientos, retos y avisos =================
+// --- Comentarios y reportes de problemas (llegan al correo del dueño) ---
+function comentario_(b) {
+  const c = CacheService.getScriptCache(); const k = 'fb-' + String(b.from || 'anon').slice(0, 60); const n = Number(c.get(k) || 0);
+  if (n >= 10) return { ok: false, error: 'limite' }; c.put(k, String(n + 1), 3600);
+  const tipo = b.tipo === 'problema' ? 'Problema' : 'Sugerencia'; const txt = String(b.texto || '').slice(0, 3000); if (!txt.trim()) return { ok: false, error: 'vacio' };
+  const email = emailDeClave_(b.key) || ''; const ctx = String(b.ctx || '').slice(0, 600);
+  SS_ = null; hoja_('Comentarios', ['Fecha', 'Tipo', 'Profesor', 'Pantalla y contexto', 'Mensaje']).appendRow([new Date(), tipo, email || '(estudiante o familia)', ctx, txt]);
+  try { MailApp.sendEmail({ to: duenoEmail_(), name: 'Robi Escuela', subject: 'Robi Escuela · ' + tipo + (email ? ' de ' + email : ''), body: tipo + (email ? ' enviado por ' + email : ' (sin correo)') + '\n\n' + txt + '\n\nContexto: ' + ctx + '\n\nTambién quedó en la hoja «Comentarios» de su planilla principal.' }); } catch (e) {}
+  return { ok: true };
+}
+// --- Borrar los datos de un estudiante ---
+function idDrive_(url) { const m = String(url || '').match(/[-\w]{25,}/); return m ? m[0] : ''; }
+function borrarEstudiante_(b) {
+  const code = String(b.code || '').trim().toUpperCase(); if (!code) return { ok: false, error: 'codigo' };
+  const out = { resultados: 0, imagenes: 0, avatar: 0, agenda: 0, consentimiento: 0 };
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const h = hoja_('Resultados', ENC_RES); const n = h.getLastRow();
+    if (n > 1) { const v = h.getRange(2, 1, n - 1, ENC_RES.length).getValues();
+      for (let i = v.length - 1; i >= 0; i--) { if (String(v[i][7]).toUpperCase() !== code) continue;
+        try { const d = JSON.parse(v[i][14]); (d.items || []).forEach(it => { const id = idDrive_(it.imageUrl); if (id) { try { DriveApp.getFileById(id).setTrashed(true); out.imagenes++; } catch (e) {} } }); } catch (e) {}
+        h.deleteRow(i + 2); out.resultados++; } }
+    const borrarFilas = (nombre, enc, col) => { const s = hoja_(nombre, enc); const m = s.getLastRow(); if (m < 2) return 0; const vv = s.getRange(2, col, m - 1, 1).getValues(); let k = 0; for (let i = vv.length - 1; i >= 0; i--) if (String(vv[i][0]).toUpperCase() === code) { s.deleteRow(i + 2); k++; } return k; };
+    out.avatar = borrarFilas('Avatares', ENC_AVA, 1); out.agenda = borrarFilas('Agenda', ENC_AGE, 4); out.consentimiento = borrarFilas('Consentimientos', ENC_CON, 3);
+    const hc = hoja_('Comunicados', ENC_COM); const mc = hc.getLastRow();
+    if (mc > 1) { const r = hc.getRange(2, 7, mc - 1, 1); r.setValues(r.getValues().map(x => [String(x[0] || '').split(',').filter(c => c && c.toUpperCase() !== code).join(',')])); }
+    hoja_('Registro de borrados', ['Fecha', 'Código', 'Resultados', 'Imágenes', 'Otros']).appendRow([new Date(), code, out.resultados, out.imagenes, out.avatar + out.agenda + out.consentimiento]);
+  } finally { lock.releaseLock(); }
+  return { ok: true, borrado: out };
+}
+// --- Borrado automático al cierre del año (lo activa la administración) ---
+function retencionGet_(b) { let c = {}; try { c = JSON.parse(props_().getProperty('retencion') || '{}'); } catch (e) {} return { ok: true, cfg: c, admin: esAdmin_(b.key) }; }
+function retencionSet_(b) {
+  if (!esAdmin_(b.key)) return { ok: false, error: 'permiso' };
+  const cfg = { activa: !!b.cfg.activa, dia: String(b.cfg.dia || '02-28').slice(0, 5) };
+  props_().setProperty('retencion', JSON.stringify(cfg));
+  if (cfg.activa && !ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'tareasDiarias')) ScriptApp.newTrigger('tareasDiarias').timeBased().everyDays(1).atHour(3).create();
+  return { ok: true, cfg: cfg };
+}
+function tareasDiarias() {
+  let c = {}; try { c = JSON.parse(props_().getProperty('retencion') || '{}'); } catch (e) {}
+  const hoy = hoy_(); if (!c.activa || hoy.slice(5) !== c.dia || props_().getProperty('retencionHecha') === hoy.slice(0, 4)) return;
+  const corte = new Date(hoy.slice(0, 4) + '-01-01T00:00:00'); // se borran resultados de años anteriores
+  const all = props_().getProperties(); const ids = Object.keys(all).filter(k => k.indexOf('prof:') === 0).map(k => all[k]); ids.push(null);
+  ids.forEach(id => { SS_ = id ? abrirSS_(id) : null; if (id && !SS_) return; try { const h = hoja_('Resultados', ENC_RES); const n = h.getLastRow(); if (n < 2) return; const v = h.getRange(2, 1, n - 1, 1).getValues();
+    for (let i = v.length - 1; i >= 0; i--) if (new Date(v[i][0]) < corte) h.deleteRow(i + 2); } catch (e) {} });
+  SS_ = null; props_().setProperty('retencionHecha', hoy.slice(0, 4));
+}
+// --- Consentimiento de las familias ---
+const ENC_CON = ['Fecha', 'ID curso', 'Código estudiante', 'Decisión', 'Registrado por', 'Parentesco'];
+function consentir_(b, docente) {
+  const code = String(b.code || '').trim().toUpperCase(); const cu = leerCursos_().find(x => x.id === b.courseId);
+  if (!cu || !(cu.students || []).some(s => String(s.code).toUpperCase() === code)) return { ok: false, error: 'codigo' };
+  const dec = b.decision === 'no' ? 'No autoriza' : 'Autoriza';
+  hoja_('Consentimientos', ENC_CON).appendRow([new Date(), b.courseId, code, dec, docente ? 'Docente (registro en papel)' : 'Apoderado (en línea)', String(b.parentesco || '').slice(0, 40)]);
+  return { ok: true };
+}
+function consentimientos_(courseId) { const h = hoja_('Consentimientos', ENC_CON); const n = h.getLastRow(); const m = {}; if (n < 2) return m;
+  h.getRange(2, 1, n - 1, ENC_CON.length).getValues().forEach(x => { if (x[1] === courseId) m[String(x[2]).toUpperCase()] = { d: x[3], f: x[0], por: x[4] }; }); return m; }
+// --- Reto semanal del curso ---
+function semana_() { const d = new Date(hoy_() + 'T12:00:00'); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return Utilities.formatDate(d, 'America/Santiago', 'yyyy-MM-dd'); }
+function cursoDeCodigo_(code, act) { code = String(code || '').toUpperCase(); const cs = leerCursos_(); if (act && act.courseId) { const c = cs.find(x => x.id === act.courseId); if (c) return c; } return cs.find(c => (c.students || []).some(s => String(s.code).toUpperCase() === code)) || null; }
+function retoSumar_(r) {
+  if (r.preview || !r.code) return null; const act = r.libreCourse ? null : leerActividades_().find(x => x.id === r.activityId);
+  const cu = r.libreCourse ? leerCursos_().find(x => x.id === r.libreCourse) : cursoDeCodigo_(r.code, act); if (!cu || !(Number(cu.reto) > 0)) return null;
+  const k = 'reto:' + (SS_ ? SS_.getId() : 'main') + ':' + cu.id + ':' + semana_(); const p = props_(); const n = Number(p.getProperty(k) || 0) + 1; p.setProperty(k, String(n));
+  const meta = Number(cu.reto); let logrado = false;
+  if (n === meta) { logrado = true; (cu.students || []).forEach(s => { const a = avaLeer_(s.code); if (!a || !a.fila) return; a.d.monedas += 20; if (!a.d.insignias.some(x => x.id === 'reto:' + semana_())) a.d.insignias.push({ id: 'reto:' + semana_(), t: 'Reto semanal del curso logrado', e: '🎯', f: hoy_() }); avaGuardar_(a); }); }
+  return { curso: cu.name, n: n, meta: meta, logrado: logrado };
+}
+function retoEstado_(cu) { if (!cu || !(Number(cu.reto) > 0)) return null; return { curso: cu.name, n: Number(props_().getProperty('reto:' + (SS_ ? SS_.getId() : 'main') + ':' + cu.id + ':' + semana_()) || 0), meta: Number(cu.reto) }; }
+// --- Avisos por correo a las familias ---
+const ENC_SUS = ['Fecha', 'ID curso', 'Correo', 'Código estudiante', 'Token'];
+function suscribir_(b) {
+  const email = String(b.email || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, error: 'correo' };
+  const code = String(b.code || '').trim().toUpperCase(); const cu = leerCursos_().find(x => x.id === b.courseId);
+  if (!cu || !(cu.students || []).some(s => String(s.code).toUpperCase() === code)) return { ok: false, error: 'codigo' };
+  const h = hoja_('Suscripciones', ENC_SUS); const n = h.getLastRow();
+  if (n > 1 && h.getRange(2, 2, n - 1, 2).getValues().some(x => x[0] === b.courseId && x[1] === email)) return { ok: true, ya: true };
+  h.appendRow([new Date(), b.courseId, email, code, Utilities.getUuid().slice(0, 12)]); return { ok: true };
+}
+function desuscribir_(p) { ssDe_('cur', p.c); const h = hoja_('Suscripciones', ENC_SUS); const n = h.getLastRow(); if (n < 2) return { ok: true };
+  const v = h.getRange(2, 1, n - 1, 5).getValues(); for (let i = v.length - 1; i >= 0; i--) if (v[i][1] === p.c && v[i][4] === p.t) h.deleteRow(i + 2); return { ok: true, mensaje: 'Listo: ya no recibirá avisos de este curso.' }; }
+function avisarFamilias_(courseId, titulo, texto, link) {
+  const h = hoja_('Suscripciones', ENC_SUS); const n = h.getLastRow(); if (n < 2) return 0; const cu = leerCursos_().find(x => x.id === courseId);
+  const url = ScriptApp.getService().getUrl(); let k = 0;
+  h.getRange(2, 1, n - 1, 5).getValues().filter(x => x[1] === courseId).forEach(x => { if (MailApp.getRemainingDailyQuota() < 2) return;
+    try { MailApp.sendEmail({ to: x[2], name: 'Robi Escuela' + (cu ? ' · ' + cu.name : ''), subject: titulo, body: texto + (link ? '\n\nAbrir: ' + link : '') + '\n\n—\nRecibe este aviso porque se suscribió en Robi Escuela. Para no recibir más avisos: ' + url + '?action=unsub&c=' + encodeURIComponent(courseId) + '&t=' + x[4] }); k++; } catch (e) {} });
+  return k;
 }
