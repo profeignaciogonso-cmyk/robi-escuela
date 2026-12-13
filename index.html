@@ -2139,7 +2139,7 @@ $('tHome').addEventListener('click',()=>show('home'));
 let ED=null;
 function openEditor(a){ED=a?JSON.parse(JSON.stringify(a)):{id:uid(),title:'',subject:'',level:'5B',mode:'evaluar',tareaType:'practicar',goal:'',turns:5,visual:'auto',questions:[],codesText:'',courseId:'',media:'on'};
   $('edTitle').textContent=a?'Editar actividad':'Nueva actividad';
-  $('aTitle').value=ED.title;$('aSubject').value=ED.subject;$('aLevel').value=ED.level;$('aMode').value=ED.mode;$('aGoal').value=ED.goal;$('aTurns').value=ED.turns||5;$('aVisual').value=ED.visual||'auto';$('aDue').value=ED.due||'';$('aTareaType').value=ED.tareaType||'practicar';
+  $('aTitle').value=ED.title;$('aSubject').value=ED.subject;$('aLevel').value=ED.level;$('aMode').value=ED.mode;$('aGoal').value=ED.goal||'';$('aTurns').value=ED.turns||5;$('aVisual').value=ED.visual||'auto';$('aDue').value=ED.due||'';$('aTareaType').value=ED.tareaType||'practicar';
   $('aCodes').value=ED.codesText||codesText(ED.codes);
   $('aOA').value=ED.oa||'';fillOAList();fillCourseSel($('aCourse'),ED.courseId||'');$('aMedia').value=ED.media||'on';courseUI();
   modeUI();renderQs();lvInfo();$('edMsg').textContent='';show('editor')}
