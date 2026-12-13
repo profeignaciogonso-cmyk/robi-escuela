@@ -99,6 +99,9 @@ function doPost(e) {
       case 'saveActivity': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(guardarActividad_(b.activity));
       case 'grade': if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' }); return out_(calificar_(b));
       case 'avatar': return out_(avatar_(b));
+      case 'libreInfo': { ssDe_('cur', b.course); const cu = leerCursos_().find(x => x.id === b.course); if (!cu) return out_({ ok: false, error: 'curso' });
+        const st = cu.students || []; const ej = st[0] ? String(st[0].code).replace(/\d/g, '0') : '';
+        return out_({ ok: true, name: cu.name, level: cu.level, ejemplo: ej, valido: b.code ? st.some(s => String(s.code).toUpperCase() === String(b.code).toUpperCase()) : undefined }); }
       case 'avatarBuy': return out_(avatarComprar_(b));
       case 'gameState': return out_(juegoEstado_(b));
       case 'gameJoin': return out_(juegoUnirse_(b));
@@ -113,6 +116,10 @@ function doPost(e) {
     if (!claveOk_(b.key)) return out_({ ok: false, error: 'clave' });
     switch (b.action) {
       case 'avatares': return out_({ ok: true, rows: avatares_() });
+      case 'resultadoDocente': { const r = b.result || {}; const h = hoja_('Resultados', ENC_RES);
+        h.appendRow([new Date(), r.sessionId || ('pf-' + Date.now()), r.activityId || '', r.title || '', r.subject || '', r.level || '', r.mode || 'prueba', String(r.code || '').slice(0, 20), '', 'No', (r.items || []).length, b.score == null ? '' : Number(b.score), 'Sí', '', JSON.stringify(r).slice(0, 49000)]);
+        try { insigniaOA_(Object.assign({}, r, { levels: [] })); } catch (e) {}
+        return out_({ ok: true }); }
       case 'avatarPinReset': return out_(avatarPinReset_(b));
       case 'vacGet': return out_(vacGet_(b));
       case 'vacSet': return out_(vacSet_(b));
@@ -231,7 +238,10 @@ const ENC_CUR = ['Fecha', 'ID curso', 'Nombre', 'Nivel', 'Estudiantes', 'Temas p
 
 function guardarResultado_(b) {
   const r = b.result || {};
-  ssDe_('act', r.activityId);
+  if (r.libreCourse) { // práctica libre conectada al curso: el código debe estar en el curso
+    ssDe_('cur', r.libreCourse); const cu = leerCursos_().find(x => x.id === r.libreCourse);
+    if (!cu || !(cu.students || []).some(s => String(s.code).toUpperCase() === String(r.code || '').toUpperCase())) return { ok: false, error: 'codigo' };
+  } else ssDe_('act', r.activityId);
   (r.items || []).forEach((it, i) => { if (it.image && /^data:image\//.test(it.image)) { try { it.imageUrl = guardarImagen_(it.image, (r.code || 'est') + '-' + (r.title || 'actividad') + '-p' + (i + 1)); } catch (e) { it.imageUrl = ''; } delete it.image; } });
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -240,7 +250,7 @@ function guardarResultado_(b) {
     if (ids.indexOf(r.sessionId) >= 0) return { ok: true, dup: true };
     const datos = JSON.stringify(r).slice(0, 49000);
     h.appendRow([new Date(), r.sessionId || '', r.activityId || '', r.title || '', r.subject || '', r.level || '', r.mode || '',
-      String(r.code || '').slice(0, 20), r.profile || '', r.withParent ? 'Sí' : 'No', (r.items || []).filter(i => i.answer).length, '', 'No', '', datos]);
+      String(r.code || '').slice(0, 20), r.profile || '', r.withParent ? 'Sí' : 'No', (r.items || []).filter(i => i.answer).length, (r.autoScore != null && r.autoScore !== '') ? Number(r.autoScore) : '', 'No', '', datos]);
   } finally { lock.releaseLock(); }
   try { avisoCursoCompleto_(r.activityId); } catch (e) {}
   let premio = null; try { premio = premio_(r); } catch (e) {}
@@ -736,17 +746,21 @@ function avaRepasar_(d, item) {
   item.due = diaHabilAnterior_(Utilities.formatDate(new Date(Date.now() + 3 * 864e5), 'America/Santiago', 'yyyy-MM-dd'));
   d.repaso.push(item); if (d.repaso.length > 30) d.repaso.splice(0, d.repaso.length - 30);
 }
+function codigoValido_(b, code) { // abre la planilla del profesor y revisa que el código pertenezca a la actividad o al curso
+  if (b.course) { ssDe_('cur', b.course); const cu = leerCursos_().find(x => x.id === b.course); return !!cu && (cu.students || []).some(s => String(s.code).toUpperCase() === code); }
+  ssDe_('act', b.act); const act = leerActividades_().find(x => x.id === b.act); return !(act && (act.codes || []).length && !act.codes.some(c => String(c.code).toUpperCase() === code));
+}
 function avatar_(b) {
-  ssDe_('act', b.act); const a = avaLeer_(b.code); if (!a) return { ok: false, error: 'codigo' };
-  const act = leerActividades_().find(x => x.id === b.act); if (act && (act.codes || []).length && !act.codes.some(c => String(c.code).toUpperCase() === a.code)) return { ok: false, error: 'codigo' };
+  const code = String(b.code || '').trim().toUpperCase(); if (!codigoValido_(b, code)) return { ok: false, error: 'codigo' };
+  const a = avaLeer_(code); if (!a) return { ok: false, error: 'codigo' };
   return { ok: true, avatar: avaPublico_(a) };
 }
 function avatarComprar_(b) {
-  ssDe_('act', b.act); const item = String(b.item || ''); const cat = CATALOGO[item]; if (!cat) return { ok: false, error: 'item' };
+  const item = String(b.item || ''); const cat = CATALOGO[item]; if (!cat) return { ok: false, error: 'item' };
+  if (!codigoValido_(b, String(b.code || '').trim().toUpperCase())) return { ok: false, error: 'codigo' };
   const lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
     const a = avaLeer_(b.code); if (!a) return { ok: false, error: 'codigo' }; const d = a.d;
-    const act = leerActividades_().find(x => x.id === b.act); if (act && (act.codes || []).length && !act.codes.some(c => String(c.code).toUpperCase() === a.code)) return { ok: false, error: 'codigo' };
     const pc = pinOk_(a, b); if (pc) return pc;
     const tiene = d.owned.indexOf(item) >= 0 || (cat[0] === 0 && cat[1] === 0);
     if (!tiene) {

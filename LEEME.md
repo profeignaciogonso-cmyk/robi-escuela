@@ -177,3 +177,14 @@ Los estudiantes ven el aviso de no escribir datos personales bajo el cuadro de r
 - **Familias:** ya no necesitan enlace ni clave. Por defecto usan «Robi del colegio» y ven *Actividades listas* según el curso de su hijo o hija.
 - **Profesores:** en *Biblioteca → Actividades listas de Robi* pueden probarlas o copiarlas para adaptarlas y ver los resultados.
 - **Límite de la práctica libre:** 3000 usos de IA al día en total para todo el colegio (`LIMITE_IA_LIBRE_DIA`, o la propiedad `limiteLibre`), para que no se agote la cuota de los profesores.
+
+## Versión 14: más tiempo para enseñar
+
+- **Revisión asistida con IA:** en *Revisar*, el botón «✨ Sugerir niveles con IA» propone el nivel de cada respuesta con una justificación. En Resultados, «✨ Revisar pendientes con IA» lo hace con todas las pendientes; usted elige qué guardar.
+- **Corregir la prueba impresa con una foto:** al crear la prueba en Word, Robi guarda la pauta. Luego, en «📷 Corregir prueba», se fotografía la hoja de respuesta: Robi lee las marcas, usted agrega los puntajes de los demás ítems y se guardan la nota y el puntaje.
+- **Informe de avance (Word, formato del colegio):** en Seguimiento, con el porcentaje de Logrado, En proceso e Inicial por actividad, el análisis cualitativo y las decisiones pedagógicas.
+- **🗓️ Planificar clase:** planificación con inicio, desarrollo, cierre y DUA en Word, más un ticket de salida listo en Robi.
+- **📖 Lectura en voz alta:** mide palabras por minuto, precisión y palabras difíciles. Usa micrófono en Chrome o Edge; si no hay micrófono, un adulto marca los errores.
+- **📝 Ensayos tipo SIMCE y PAES:** preguntas originales por eje, con corrección automática y explicaciones. También hay un ensayo rápido en la práctica libre.
+- **🔗 Práctica libre del curso:** con el enlace del curso, la práctica del estudiante llega al profesor y sus monedas lo siguen en cualquier dispositivo.
+- **Pictogramas ARASAAC:** apoyo visual y agenda visual. Se activan solos con el perfil CEA y en prekínder y kínder, o en el panel de accesibilidad.
