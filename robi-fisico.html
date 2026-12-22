@@ -230,6 +230,7 @@ window.present=async function(r){
   if(S&&S.act.robot&&r&&String(r.decir||'').trim()){
     if(!S.presentado){S.presentado=true;await robi(`Hola. Vamos a practicar con ${S.total} preguntas. No hay nota. Puedes decirme: repite, más fácil, una pista o un descanso.`,{m:'happy'})}
     if(!S)return false;
+    if(!S.pideAyuda)r.mostrar=null; /* el dibujo aparece solo al pedir ayuda: así no regala la respuesta */
     if(r.pregunta&&!/\?/.test(r.decir)){const q=(S.act.questions||[])[S.pideAyuda?Math.max(0,S.asked-1):S.asked];if(q&&q.q)r.decir=String(r.decir).replace(/[:,;\s]+$/,'').replace(/([^.!?])$/,'$1.')+' '+(q.q.includes('?')?q.q:'¿'+q.q.replace(/[.¿]/g,'')+'?')}}
   return presentO(r)};
 
