@@ -20,11 +20,19 @@ function recibido(t){const dm=/D:(\d+)/.exec(t);if(dm)verDistancia(+dm[1]);if(/B
 function boton(){try{if(!ctl.hidden){conversar();return}if(S&&S.waiting&&S.total>0)toggleMic();else avisar('Robi está listo. Abre una actividad para conversar.')}catch(e){}}
 
 /* ---------- Bluetooth ---------- */
-async function conectarBt(){
-  if(!navigator.bluetooth){avisar(/iPhone|iPad/.test(navigator.userAgent)?'En iPhone y iPad no se puede. Usa un Android o un computador con Chrome.':'Este navegador no permite Bluetooth. Usa Chrome o Edge.');return}
-  try{manual=false;dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ROBI'}],optionalServices:[UART]});
-    dev.addEventListener('gattserverdisconnected',caida);pinta('Conectando…');await enlazar()}
-  catch(e){pinta();if(e.name!=='NotFoundError')avisar('No se pudo conectar. Reinicia el robot e inténtalo otra vez.')}}
+async function conectarBt(todos){
+  const ua=navigator.userAgent;
+  if(!navigator.bluetooth){avisar(/iPhone|iPad/.test(ua)?'En iPhone y iPad no se puede. Usa un Android o un computador con Chrome.':'Este navegador no permite Bluetooth. Abre el enlace directamente en Chrome, no desde WhatsApp ni otra app.');return}
+  try{if(navigator.bluetooth.getAvailability&&!await navigator.bluetooth.getAvailability()){avisar('El Bluetooth del celular está apagado o Chrome no tiene permiso para usarlo. Actívalo e inténtalo otra vez.');return}}catch(e){}
+  let paso='buscar';
+  try{manual=false;const d=await navigator.bluetooth.requestDevice(todos===true?{acceptAllDevices:true,optionalServices:[UART]}:{filters:[{namePrefix:'ROBI'},{services:[UART]}],optionalServices:[UART]});
+    if(dev&&dev!==d)dev.removeEventListener('gattserverdisconnected',caida);dev=d;paso='conectar';pinta('Conectando…');
+    for(let i=0;;i++){try{await enlazar();break}catch(e){if(i>=2)throw e;await new Promise(z=>setTimeout(z,900))}}
+    dev.removeEventListener('gattserverdisconnected',caida);dev.addEventListener('gattserverdisconnected',caida)}
+  catch(e){pinta();vt_.hidden=false;const m=String(e&&e.message||'');
+    if(paso==='buscar'&&e.name==='NotFoundError'&&/cancel/i.test(m))avisar('No elegiste ningún robot. Si ROBI no apareció en la lista: acerca el celular, reinicia la placa y activa la ubicación. También puedes tocar «Ver todos los dispositivos».');
+    else if(e.name==='SecurityError'||e.name==='NotAllowedError')avisar('Chrome no tiene permiso. En los ajustes de Android, abre Chrome → Permisos y permite «Dispositivos cercanos» y «Ubicación».');
+    else avisar((paso==='conectar'?'Encontré el dispositivo, pero no pude conectarme. Reinicia la placa e inténtalo otra vez.':'No se pudo buscar el robot.')+' Detalle: '+e.name+': '+m.slice(0,140))}}
 async function enlazar(){const g=await dev.gatt.connect(),s=await g.getPrimaryService(UART);const tx=await s.getCharacteristic(TX);
   await tx.startNotifications();tx.addEventListener('characteristicvaluechanged',e=>recibido(dec.decode(e.target.value)));
   rx=await s.getCharacteristic(RX);listo()}
@@ -95,14 +103,14 @@ const css=document.createElement('style');css.textContent=`#rfB{position:fixed;l
 #rfM{min-height:1.2em;margin:8px 0 0;color:#a33a28}@media print{#rfB,#rfP{display:none}}`;document.head.append(css);
 const cr=(t,p={},...h)=>{const e=Object.assign(document.createElement(t),p);e.append(...h);return e};
 const punto=cr('i'),txt=cr('span'),bot=cr('button',{id:'rfB',type:'button'},punto,txt),msg=cr('p',{id:'rfM'});msg.setAttribute('role','status');
-const bt=cr('button',{className:'p',textContent:'Conectar por Bluetooth',onclick:conectarBt}),us=cr('button',{textContent:'Conectar por USB',onclick:conectarUsb}),
+const bt=cr('button',{className:'p',textContent:'Conectar por Bluetooth',onclick:()=>conectarBt()}),vt_=cr('button',{textContent:'Ver todos los dispositivos',hidden:true,onclick:()=>conectarBt(true)}),us=cr('button',{textContent:'Conectar por USB',onclick:conectarUsb}),
  des=cr('button',{textContent:'Desconectar',onclick:async()=>{manual=true;if(dev&&dev.gatt.connected)dev.gatt.disconnect();if(port){const p=port;port=null;try{writer&&writer.releaseLock()}catch(e){}writer=null;p.close().catch(()=>{});pinta()}}});
 const ck=cr('input',{type:'checkbox',checked:auto,onchange:()=>{auto=ck.checked;try{localStorage.setItem('robi-fisico-auto',auto?'1':'0')}catch(e){}}});
 const ab=cr('button',{textContent:'Practicar mi evaluación',onclick:()=>{if(!$('stu').hidden){avisar('Ya estás en una actividad.');return}abrirInicio()}});
-const pan=cr('div',{id:'rfP',hidden:true},cr('h3',{textContent:'Robi físico'}),bt,us,ab,des,cr('label',{},ck,'Abrir el micrófono cuando Robi termina de hablar'),msg);
+const pan=cr('div',{id:'rfP',hidden:true},cr('h3',{textContent:'Robi físico'}),bt,vt_,us,ab,des,cr('label',{},ck,'Abrir el micrófono cuando Robi termina de hablar'),msg);
 bot.onclick=()=>{pan.hidden=!pan.hidden;msg.textContent=''};
 function avisar(t){msg.textContent=t;pan.hidden=false}
-function pinta(t){const c=conectado();bot.classList.toggle('ok',c);txt.textContent=t||(c?'Robot conectado':'Conectar robot');bot.setAttribute('aria-label',txt.textContent);bt.hidden=us.hidden=c;des.hidden=!c}
+function pinta(t){const c=conectado();bot.classList.toggle('ok',c);txt.textContent=t||(c?'Robot conectado':'Conectar robot');bot.setAttribute('aria-label',txt.textContent);bt.hidden=us.hidden=c;if(c)vt_.hidden=true;des.hidden=!c}
 
 /* ---------- hablar y controlar desde el celular ---------- */
 let hablando=false,hist=[],ronda=0,vuelta=0;
