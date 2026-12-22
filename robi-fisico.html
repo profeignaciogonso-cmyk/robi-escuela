@@ -89,7 +89,7 @@ const css=document.createElement('style');css.textContent=`#rfB{position:fixed;l
 #rfI .tj[aria-checked=true]{border-color:#1f7560;background:#e2f3ee;box-shadow:inset 0 0 0 1px #1f7560}#rfI .p{background:#1f7560;border-color:#1f7560;color:#fff;font-size:20px;min-height:58px}#rfI .p:disabled{opacity:.75}#rfI .link{background:none;border:0;text-decoration:underline;font-weight:500}
 #rfI .lista{display:flex;flex-direction:column;gap:10px}#rfI label{display:block;font-weight:600;margin:0}#rfI select,#rfI textarea,#rfI input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;max-width:none;margin-top:6px;font:18px system-ui,sans-serif;padding:12px;border:2px solid #c9d8d4;border-radius:12px;background:#fff;color:#22213a}
 #rfI .pad{display:block;width:100%;aspect-ratio:2;background:#0b0b14;border-radius:16px;touch-action:none;cursor:pointer}#rfI .pad:focus-visible{outline:3px solid #3b6fd6;outline-offset:3px}
-#rfI .fila{display:flex;gap:8px}#rfI .fila button{flex:1;padding:10px 4px;font-size:16px}#rfI input[type=range]{padding:0;border:0;background:none;height:40px;accent-color:#1f7560}#rfI .nota{margin:0;font-size:16px;color:#4d4b66}#rfI .nota:empty,#rfI .dice:empty{display:none}#rfI .dice{margin:0;padding:12px;border-radius:12px;background:#e2f3ee;font-size:19px;font-weight:600}
+#rfI .fila{display:flex;gap:8px}#rfI .caja{display:flex;flex-direction:column;gap:10px;padding:14px;border:2px solid #c9d8d4;border-radius:14px;background:#fff}#rfI .ang{font-size:40px;font-weight:700;text-align:center;line-height:1}#rfI .lim label{flex:1}#rfI .fila button{flex:1;padding:10px 4px;font-size:16px}#rfI input[type=range]{padding:0;border:0;background:none;height:40px;accent-color:#1f7560}#rfI .nota{margin:0;font-size:16px;color:#4d4b66}#rfI .nota:empty,#rfI .dice:empty{display:none}#rfI .dice{margin:0;padding:12px;border-radius:12px;background:#e2f3ee;font-size:19px;font-weight:600}
 #rfI .ck{display:flex;gap:12px;align-items:center;font-weight:500;min-height:44px}#rfI .ck input{width:26px;height:26px;flex:none;margin:0;accent-color:#1f7560}#rfI .er{margin:0;color:#a32d1c;font-weight:600}#rfI .er:empty{display:none}
 #rfI button:focus-visible,#rfI input:focus-visible,#rfI select:focus-visible,#rfI textarea:focus-visible{outline:3px solid #3b6fd6;outline-offset:2px}
 #rfM{min-height:1.2em;margin:8px 0 0;color:#a33a28}@media print{#rfB,#rfP{display:none}}`;document.head.append(css);
@@ -195,7 +195,7 @@ function pasoMover(){
   svg.addEventListener('pointerdown',e=>{corta();guiar=e.pointerId;svg.setPointerCapture(guiar);tocar(e)});svg.addEventListener('pointermove',e=>{if(guiar===e.pointerId)tocar(e)});
   ['pointerup','pointercancel'].forEach(x=>svg.addEventListener(x,()=>{guiar=null}));
   svg.addEventListener('keydown',e=>{const d={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];if(d){e.preventDefault();corta();mirar(mx+d[0],my+d[1])}});
-  const ca=cr('input',{type:'range',min:-40,max:40,step:2,value:0,oninput:()=>{corta();cab=+ca.value;enviar('C:'+cab)}}),
+  const ca=cr('input',{type:'range',min:-40,max:40,step:2,value:0,oninput:()=>{corta();para();cab=+ca.value;enviar('C:'+cab)}}),
    ta=cr('input',{type:'range',min:50,max:140,step:5,value:100,oninput:()=>{corta();tam=ta.value/100;au.firstChild.checked=false;enviar('T:'+ta.value);pintaOjos()}});
   const chk=(t,v,f)=>{const c=cr('input',{type:'checkbox',checked:v,onchange:()=>f(c.checked)});return cr('label',{className:'ck'},c,cr('span',{textContent:t}))};
   const dist=cr('p',{className:'nota'}),est=cr('p',{className:'nota'}),dice2=cr('p',{className:'dice'});dice2.setAttribute('aria-live','polite');
@@ -204,7 +204,7 @@ function pasoMover(){
   const cerrarOjo=(k,ms)=>{enviar('P:'+k);pintaOjos(k);setTimeout(()=>pintaOjos(),ms)};
   const b=(t,f)=>cr('button',{type:'button',textContent:t,onclick:()=>{corta();f()}});
   const cara=(m,ms=3500)=>{const v=++vuelta;enviar('E:idle');enviar('A:'+m);setTimeout(()=>{if(v===vuelta)enviar('A:idle')},ms)};
-  const pres=cr('button',{type:'button',className:'p',textContent:'▶ Presentar a Robi',onclick:()=>{if(show_)corta();else presentar()}});
+  const pres=cr('button',{type:'button',className:'p',textContent:'▶ Presentar a Robi',onclick:()=>{para();if(show_)corta();else presentar()}});
   function corta(){if(!show_)return;show_=0;stopTalk();dice2.textContent='';pres.textContent='▶ Presentar a Robi';['B:0','E:idle','A:idle'].forEach(enviar);enviar(au.firstChild.checked?'T:0':'T:'+ta.value);tam=ta.value/100;pintaOjos()}
   async function presentar(){
     const id=show_=Date.now(),va=()=>show_===id,di=async t=>{if(!va())return;dice2.textContent=t;await say(t)},ha=async(ms,...c)=>{if(!va())return;c.forEach(x=>typeof x==='function'?x():enviar(x));await esperar(ms)};
@@ -218,15 +218,28 @@ function pasoMover(){
     await ha(1600,'A:idle','E:listen');await di('Y cuando escucho, espero con calma. Cada estudiante tiene su tiempo.');
     await di('Si alguien se pone nervioso, respiramos juntos.');await ha(2600,'B:1',()=>{tam=1.4;pintaOjos()});await ha(2600,'B:2',()=>{tam=.6;pintaOjos()});await ha(300,'B:0',ta2(100));
     await ha(300,'A:happy',ve(0,0,0));await di('¿Practicamos juntos?');await ha(1200);if(va())corta()}
-  const salir=()=>{corta();verDistancia=()=>{};alListo=null;enviar('V:1');enviar('T:0');enviar('M:0,0');enviar('C:0');paso1()};
+  /* servo libre: 0 a 180 grados */
+  let ang=90,ida=null;const num=cr('output',{className:'ang',textContent:'90°'}),bar=cr('button',{type:'button',textContent:'▶ Ir y volver',onclick:()=>{if(ida)para();else{corta();libre();let s=ang<90?1:-1;const a=()=>{const v=+ve.value;s=-s;poner(s>0?+hasta.value:+desde.value);ida=setTimeout(a,Math.abs(hasta.value-desde.value)/v*1000+350)};bar.textContent='■ Detener';ida=1;a()}}});
+  const para=()=>{if(ida){clearTimeout(ida);ida=null;bar.textContent='▶ Ir y volver'}};
+  const libre=()=>{sigue=false;sg.firstChild.checked=false};
+  const poner=v=>{ang=Math.max(0,Math.min(180,Math.round(v)));sv.value=ang;num.textContent=ang+'°';enviar('G:'+ang)};
+  const sv=cr('input',{type:'range',min:0,max:180,step:1,value:90,oninput:()=>{para();corta();libre();poner(+sv.value)}});
+  const ve=cr('input',{type:'range',min:20,max:300,step:10,value:90,oninput:()=>{enviar('W:'+ve.value);vt.textContent=ve.value+'° por segundo'}}),vt=cr('span',{textContent:'90° por segundo'});
+  const lim=(v,t)=>{const i=cr('input',{type:'number',min:0,max:180,value:v,inputMode:'numeric',onchange:()=>{i.value=Math.max(0,Math.min(180,Math.round(+i.value||0)))}});i.setAttribute('aria-label',t);return i},desde=lim(60,'Desde, en grados'),hasta=lim(120,'Hasta, en grados');
+  const sb=(t,f)=>b(t,()=>{para();libre();f()});
+  const servoL=cr('div',{className:'caja'},cr('b',{textContent:'Servo libre'}),num,sv,cr('div',{className:'fila'},sb('−10',()=>poner(ang-10)),sb('−1',()=>poner(ang-1)),sb('+1',()=>poner(ang+1)),sb('+10',()=>poner(ang+10))),
+   cr('div',{className:'fila'},...[0,45,90,135,180].map(v=>sb(v+'°',()=>poner(v)))),cr('label',{},'Velocidad: ',vt,ve),cr('div',{className:'fila lim'},cr('label',{},'Desde',desde),cr('label',{},'Hasta',hasta)),bar,
+   cr('p',{className:'nota',textContent:'Avanza de a poco. Si zumba o tira los cables, vuelve hacia 90°.'}));
+  const sg=chk('La cabeza acompaña a los ojos',true,v=>{sigue=v;if(v)para()});
+  const salir=()=>{para();corta();enviar('W:90');verDistancia=()=>{};alListo=null;enviar('V:1');enviar('T:0');enviar('M:0,0');enviar('C:0');paso1()};
   pantalla('Mover a Robi','Arrastra el dedo sobre los ojos para que Robi mire hacia donde quieras. También puedes mover la cabeza, cambiar el tamaño de los ojos o tocar presentar a Robi.',salir,
    est,pres,dice2,cr('b',{textContent:'Arrastra el dedo: los ojos te siguen'}),svg,
    cr('div',{className:'fila'},b('Al frente',()=>{mirar(0,0);girarA(0)}),b('Pestañear',()=>cerrarOjo(1,180)),b('Guiño',()=>cerrarOjo(2,450))),
    cr('label',{},'Cabeza',ca),cr('label',{},'Tamaño de los ojos',ta),
    cr('div',{className:'fila'},b('😊 Feliz',()=>cara('happy')),b('😮 Sorpresa',()=>cara('wow')),b('🤔 Pensar',()=>cara('think'))),
-   chk('La cabeza acompaña a los ojos',true,v=>{sigue=v}),au,dist,chk('Se mueve solo cuando nadie lo controla',false,v=>{vivo=v;enviar('V:'+(v?1:0))}));
+   sg,servoL,au,dist,chk('Se mueve solo cuando nadie lo controla',false,v=>{vivo=v;enviar('V:'+(v?1:0))}));
   est.textContent=conectado()?'':'El robot no está conectado. Puedes probar los controles aquí y conectarlo con el botón de abajo.';
-  alListo=()=>{est.textContent='';enviar('V:'+(vivo?1:0));enviar(au.firstChild.checked?'T:0':'T:'+ta.value);enviar(`M:${mx},${my}`);enviar('C:'+cab)};
+  alListo=()=>{est.textContent='';enviar('W:'+ve.value);enviar('V:'+(vivo?1:0));enviar(au.firstChild.checked?'T:0':'T:'+ta.value);enviar(`M:${mx},${my}`);enviar('C:'+cab)};
   enviar('V:0');mirar(0,0)}
 function pasoTexto(){
   const tx=cr('textarea',{rows:4,maxLength:1500,placeholder:'Ej.: prueba de Ciencias, el sistema digestivo y la nutrición',value:prep.texto||''}),fo=cr('input',{type:'file',accept:'image/*'}),er=cr('p',{className:'er'});er.setAttribute('role','alert');
