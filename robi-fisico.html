@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robi físico</title><link rel="manifest" href="robi-fisico.webmanifest"></head>
+<body style="font-family:sans-serif;padding:2rem"><p id="carga">Abriendo Robi…</p>
+<!-- Esta página abre Robi Escuela tal como está publicado y le agrega la conexión con el robot. No modifica index.html. -->
+<script type="text/plain" id="modulo">
+(()=>{
+const UART='6e400001-b5a3-f393-e0a9-e50e24dcca9e',RX='6e400002-b5a3-f393-e0a9-e50e24dcca9e',TX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const enc=new TextEncoder(),dec=new TextDecoder();
+let dev=null,rx=null,port=null,writer=null,cola=[],ocupado=false,manual=false,candado=null;
+let auto=true;try{auto=localStorage.getItem('robi-fisico-auto')!=='0'}catch(e){}
+const conectado=()=>!!(rx||writer);
+
+/* ---------- envío ordenado: solo importa el último valor de cada tipo ---------- */
+function enviar(t){if(!conectado())return;const i=cola.findIndex(x=>x[0]===t[0]);if(i>=0)cola.splice(i,1);cola.push(t);vaciar()}
+async function vaciar(){if(ocupado)return;ocupado=true;
+  while(cola.length&&conectado()){const t=cola.shift();
+    try{if(rx)await(rx.writeValueWithoutResponse||rx.writeValue).call(rx,enc.encode(t));else await writer.write(enc.encode(t+'\n'))}catch(e){console.warn('robot',e);if(writer)cerrarUsb()}}
+  ocupado=false}
+function recibido(t){if(/BTN/.test(t))boton()}
+function boton(){try{if(!ctl.hidden){conversar();return}if(S&&S.waiting&&S.total>0)toggleMic();else avisar('Robi está listo. Abre una actividad para conversar.')}catch(e){}}
+
+/* ---------- Bluetooth ---------- */
+async function conectarBt(){
+  if(!navigator.bluetooth){avisar(/iPhone|iPad/.test(navigator.userAgent)?'En iPhone y iPad no se puede. Usa un Android o un computador con Chrome.':'Este navegador no permite Bluetooth. Usa Chrome o Edge.');return}
+  try{manual=false;dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ROBI'}],optionalServices:[UART]});
+    dev.addEventListener('gattserverdisconnected',caida);pinta('Conectando…');await enlazar()}
+  catch(e){pinta();if(e.name!=='NotFoundError')avisar('No se pudo conectar. Reinicia el robot e inténtalo otra vez.')}}
+async function enlazar(){const g=await dev.gatt.connect(),s=await g.getPrimaryService(UART);const tx=await s.getCharacteristic(TX);
+  await tx.startNotifications();tx.addEventListener('characteristicvaluechanged',e=>recibido(dec.decode(e.target.value)));
+  rx=await s.getCharacteristic(RX);listo()}
+async function caida(){rx=null;cola=[];pinta();if(manual)return;
+  for(let i=0;i<6&&!rx&&!manual;i++){pinta('Reconectando…');await new Promise(r=>setTimeout(r,1500));try{await enlazar();return}catch(e){}}
+  pinta();if(!manual)avisar('Se perdió la conexión con el robot.')}
+
+/* ---------- cable USB ---------- */
+async function conectarUsb(){
+  if(!navigator.serial){avisar('El cable USB funciona solo en un computador con Chrome o Edge.');return}
+  try{port=await navigator.serial.requestPort();await port.open({baudRate:115200});writer=port.writable.getWriter();pinta('Iniciando…');
+    leerUsb(port);await new Promise(r=>setTimeout(r,1800));if(writer)listo()}
+  catch(e){port=null;writer=null;pinta();if(e.name!=='NotFoundError')avisar('No se pudo abrir el puerto. Cierra el monitor serial de Arduino.')}}
+async function leerUsb(p){let b='';try{const r=p.readable.getReader();while(true){const{value,done}=await r.read();if(done)break;b+=dec.decode(value,{stream:true});let i;while((i=b.indexOf('\n'))>=0){recibido(b.slice(0,i));b=b.slice(i+1)}}}catch(e){}if(port===p)cerrarUsb()}
+function cerrarUsb(){try{writer&&writer.releaseLock()}catch(e){}writer=null;port=null;cola=[];pinta()}
+
+function listo(){pinta();calma();enviar('E:idle');enviar('A:happy');setTimeout(()=>{if(!hablando)enviar('A:idle')},1800);despierta();if($('stu').hidden&&$('gameStu').hidden)abrirControl()}
+async function despierta(){try{if(conectado()&&!document.hidden)candado=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',despierta);
+
+/* ---------- Robi Escuela -> robot ---------- */
+const envolver=(n,antes)=>{const o=window[n];if(typeof o!=='function'){console.warn('Robi físico: falta',n);return}window[n]=function(...a){antes(...a);return o.apply(this,a)}};
+let ultE='idle';
+envolver('setFace',s=>{ultE=s;enviar('E:'+s)});
+envolver('mood',m=>enviar('A:'+m));
+function calma(){try{enviar('Q:'+(db.a11y&&db.a11y.calm?1:0))}catch(e){}}
+envolver('applyA11y',()=>setTimeout(calma,0));
+if(typeof window.breathe==='function'){const o=window.breathe;window.breathe=async function(){const ob=new MutationObserver(()=>{const r=+$('eyeL').getAttribute('ry');if(r===44)enviar('B:1');if(r===24)enviar('B:2')});
+  ob.observe($('eyeL'),{attributes:true,attributeFilter:['ry']});const fin=setTimeout(()=>enviar('B:0'),45000);try{return await o()}finally{ob.disconnect();clearTimeout(fin);enviar('B:0')}}}
+/* los enlaces para estudiantes siguen apuntando a la app normal */
+window.baseUrl=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
+
+/* ---------- manos libres: abre el micrófono cuando Robi termina de preguntar ---------- */
+let turno=null,intentos=0,abierto=false,quietoDesde=0;
+setInterval(()=>{let s=null;try{s=S}catch(e){}
+  const espera=s&&s.waiting&&s.total>0?s.waiting:null;
+  if(abierto&&!espera){abierto=false;if(micOn)stopListen()}
+  if(!conectado()||!auto||!ctl.hidden||!espera||$('stu').hidden||document.hidden){return}
+  if(espera!==turno){turno=espera;intentos=0}
+  if(ultE!=='idle'||micOn){quietoDesde=0;return}
+  if(!quietoDesde){quietoDesde=Date.now();return}
+  if(Date.now()-quietoDesde<600||intentos>=2||!$('mic')||$('typed').value||$('modal').classList.contains('on'))return;
+  intentos++;abierto=true;quietoDesde=0;toggleMic()},200);
+
+/* ---------- panel ---------- */
+const css=document.createElement('style');css.textContent=`#rfB{position:fixed;left:68px;bottom:12px;z-index:9000;border:0;border-radius:999px;padding:10px 16px;font:600 15px system-ui,sans-serif;background:#22213a;color:#fff;box-shadow:0 3px 12px #0004;cursor:pointer}
+#rfB i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff7f6e;margin-right:8px}#rfB.ok i{background:#4fd39a}
+#rfP{position:fixed;left:12px;bottom:64px;z-index:9000;width:min(320px,calc(100vw - 24px));box-sizing:border-box;background:#fff;color:#22213a;border-radius:16px;padding:16px;box-shadow:0 8px 30px #0005;font:15px/1.4 system-ui,sans-serif}
+#rfP[hidden]{display:none}#rfP h3{margin:0 0 8px;font-size:17px}#rfP button{font:600 14px system-ui,sans-serif;padding:9px 12px;margin:3px 3px 3px 0;border:1px solid #cfcbdc;border-radius:10px;background:#f6f4fb;color:#22213a;cursor:pointer}
+#rfP button[hidden]{display:none}#rfP button.p{background:#2f8f78;border-color:#2f8f78;color:#fff}#rfP label{display:flex;gap:8px;align-items:center;margin:10px 0 0}#rfC{position:fixed;inset:0;z-index:8990;background:#1d1c33;color:#fff;font:16px/1.4 system-ui,sans-serif;overflow:auto}#rfC[hidden]{display:none}
+#rfC .in{box-sizing:border-box;min-height:100%;max-width:480px;margin:0 auto;padding:16px 16px 72px;display:flex;flex-direction:column;gap:14px}
+#rfC .top{display:flex;justify-content:space-between;align-items:center}#rfC h2{margin:0;font-size:20px;color:#fff}
+#rfC button{font:600 15px system-ui,sans-serif;color:#fff;background:#34325a;border:0;border-radius:12px;padding:12px;cursor:pointer;min-height:46px}
+#rfT{flex:1;min-height:96px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:8px}#rfT .yo{color:#b9b6d8;font-size:15px}#rfT .el{font-size:21px;font-weight:600}
+#rfC #rfMic{align-self:center;width:132px;height:132px;border-radius:50%;background:#2f8f78;font-size:17px;flex:none}#rfC #rfMic.on{background:#d9503f}#rfC #rfMic.busy{background:#5a5785}
+#rfC .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#rfC .g button{padding:10px 4px;font-size:14px}#rfC label{display:block;color:#d9d7ee;font-size:14px}#rfC input[type=range]{width:100%;height:36px;accent-color:#4fd39a}
+#rfC form{display:flex;gap:8px}#rfC form input{flex:1;min-width:0;border:0;border-radius:12px;padding:12px;font:16px system-ui,sans-serif;background:#fff;color:#22213a}
+#rfP input{width:20px!important;height:20px;flex:none;margin:0}#rfM{min-height:1.2em;margin:8px 0 0;color:#a33a28}@media print{#rfB,#rfP{display:none}}`;document.head.append(css);
+const cr=(t,p={},...h)=>{const e=Object.assign(document.createElement(t),p);e.append(...h);return e};
+const punto=cr('i'),txt=cr('span'),bot=cr('button',{id:'rfB',type:'button'},punto,txt),msg=cr('p',{id:'rfM'});msg.setAttribute('role','status');
+const bt=cr('button',{className:'p',textContent:'Conectar por Bluetooth',onclick:conectarBt}),us=cr('button',{textContent:'Conectar por USB',onclick:conectarUsb}),
+ des=cr('button',{textContent:'Desconectar',onclick:async()=>{manual=true;if(dev&&dev.gatt.connected)dev.gatt.disconnect();if(port){const p=port;port=null;try{writer&&writer.releaseLock()}catch(e){}writer=null;p.close().catch(()=>{});pinta()}}});
+const ck=cr('input',{type:'checkbox',checked:auto,onchange:()=>{auto=ck.checked;try{localStorage.setItem('robi-fisico-auto',auto?'1':'0')}catch(e){}}});
+const ab=cr('button',{textContent:'Hablar y controlar',onclick:()=>abrirControl()});
+const pan=cr('div',{id:'rfP',hidden:true},cr('h3',{textContent:'Robi físico'}),bt,us,ab,des,cr('label',{},ck,'Abrir el micrófono cuando Robi termina de hablar'),msg);
+bot.onclick=()=>{pan.hidden=!pan.hidden;msg.textContent=''};
+function avisar(t){msg.textContent=t;pan.hidden=false}
+function pinta(t){const c=conectado();bot.classList.toggle('ok',c);txt.textContent=t||(c?'Robot conectado':'Conectar robot');bt.hidden=us.hidden=c;des.hidden=!c}
+
+/* ---------- hablar y controlar desde el celular ---------- */
+let hablando=false,hist=[],ronda=0,vuelta=0;
+const yo=cr('div',{className:'yo'}),dice=cr('div',{className:'el',textContent:'Toca el botón y háblame'}),mic=cr('button',{id:'rfMic',type:'button',textContent:'🎤 Hablar',onclick:()=>conversar()});
+yo.setAttribute('aria-live','polite');dice.setAttribute('aria-live','polite');
+const animo=(m,ms=4000)=>{const v=++vuelta;enviar('A:'+m);if(m!=='idle')setTimeout(()=>{if(v===vuelta&&!hablando)enviar('A:idle')},ms)};
+const emo=(t,m)=>cr('button',{type:'button',textContent:t,onclick:()=>animo(m)});
+const eje=cr('input',{type:'range',min:-40,max:40,value:0,step:2,oninput:()=>enviar('C:'+eje.value)});
+const cabeza=g=>{eje.value=g;enviar('C:'+g)};
+const esc1=cr('input',{type:'text',placeholder:'O escríbele a Robi',maxLength:300});esc1.setAttribute('aria-label','Mensaje para Robi');
+const form=cr('form',{onsubmit:e=>{e.preventDefault();const t=esc1.value.trim();if(!t||hablando)return;esc1.value='';if(micOn2)stopListen();responder(t,++ronda,false)}},esc1,cr('button',{textContent:'Enviar'}));
+const ctl=cr('div',{id:'rfC',hidden:true},cr('div',{className:'in'},cr('div',{className:'top'},cr('h2',{textContent:'Robi'}),cr('button',{type:'button',textContent:'Cerrar',onclick:cerrarControl})),
+ cr('div',{id:'rfT'},yo,dice),mic,cr('div',{className:'g'},emo('😊 Feliz','happy'),emo('😮 Wow','wow'),emo('🤔 Pensar','think'),emo('🙂 Normal','idle')),
+ cr('label',{},'Mover la cabeza',eje),cr('button',{type:'button',textContent:'Mirar al frente',onclick:()=>cabeza(0)}),form));
+let micOn2=false;
+function abrirControl(){if(!$('stu').hidden){avisar('Sal primero de la actividad para usar el control.');return}pan.hidden=true;ctl.hidden=false}
+function cerrarControl(){ronda++;if(micOn2)stopListen();stopTalk();boca('');hablando=false;enviar('A:idle');ctl.hidden=true}
+function boca(c){mic.className=c;mic.textContent=c==='on'?'Te escucho…':c==='busy'?'■ Detener':'🎤 Hablar'}
+async function conversar(sola){
+  if(micOn2){stopListen();return}
+  if(hablando){ronda++;stopTalk();hablando=false;boca('');enviar('A:idle');return}
+  if(!SR){dice.textContent='Este navegador no reconoce la voz. Usa Chrome o escríbeme.';return}
+  const r=++ronda;micOn2=true;yo.textContent='';boca('on');enviar('A:idle');
+  const t=await listen({onInterim:x=>{yo.textContent=x}});micOn2=false;if(r!==ronda)return;boca('');
+  if(t)return responder(t,r,true);
+  if(!sola)dice.textContent='No te escuché bien. Toca el botón otra vez.'}
+/* órdenes simples: se cumplen al tiro, sin esperar a la IA */
+function orden(t){t=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(t.split(/\s+/).length>7)return null;
+  if(/\b(mira|gira|mueve|voltea|date vuelta)/.test(t)){if(/izquierda/.test(t)){cabeza(32);return['¡Mirando a mi izquierda!','idle']}if(/derecha/.test(t)){cabeza(-32);return['¡Mirando a mi derecha!','idle']}if(/frente|centro|adelante/.test(t)){cabeza(0);return['¡Aquí estoy, de frente!','idle']}}
+  if(/^(robi )?(ponte|pon cara|sonrie)/.test(t)){if(/feliz|content|sonri|alegre/.test(t))return['¡Qué alegría!','happy'];if(/sorpre|asombr/.test(t))return['¡Guau!','wow'];if(/pensa/.test(t))return['Mmm, déjame pensar.','think']}
+  return null}
+async function responder(t,r,voz){
+  hablando=true;yo.textContent='«'+t+'»';boca('busy');let d,a,o=orden(t);
+  if(o)[d,a]=o;
+  else{enviar('A:think');dice.textContent='…';
+    const url=(db.t&&db.t.key&&db.t.url)||CENTRAL_URL;S=null;
+    const j=await ai(`Ahora eres Robi en su cuerpo de robot: una cabeza que gira y ojos en una pantalla. Conversas en voz alta con quien tienes al frente, que puede ser un niño. Responde lo que te pregunten, de cualquier tema apto para niños, en 1 a 3 frases cortas, sin emojis ni listas. Si no sabes algo, dilo.
+${hist.length?'Conversación:\n'+hist.slice(-8).join('\n')+'\n':''}Persona: ${t}
+Responde SOLO JSON: {"decir":"...","animo":"normal|feliz|sorpresa|pensando","cabeza":null}
+"cabeza": solo si te piden moverla, un número de -35 (tu derecha) a 35 (tu izquierda); si no, null.`,{src:{url,key:''}});
+    if(r!==ronda)return;
+    if(j&&j.decir){d=String(j.decir);a={feliz:'happy',sorpresa:'wow',pensando:'think'}[j.animo]||'idle';if(typeof j.cabeza==='number')cabeza(Math.max(-35,Math.min(35,j.cabeza)));hist.push('Persona: '+t,'Robi: '+d);hist=hist.slice(-12)}
+    else{d='No pude conectarme para pensar la respuesta. Revisa el internet e inténtalo otra vez.';a='idle'}}
+  dice.textContent=d;vuelta++;enviar('A:'+a);await say(d);if(r!==ronda)return;
+  hablando=false;boca('');animo(a,2500);
+  if(voz&&auto&&!ctl.hidden&&!document.hidden){await new Promise(x=>setTimeout(x,400));if(r===ronda&&!hablando&&!micOn2)conversar(true)}}
+/* ---------- instalar como app ---------- */
+let inst=null;const ins=cr('button',{type:'button',className:'p',hidden:true,textContent:'Instalar en este celular',onclick:async()=>{if(!inst)return;inst.prompt();await inst.userChoice;inst=null;ins.hidden=true}});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;ins.hidden=false});
+window.addEventListener('appinstalled',()=>{ins.hidden=true});
+pan.insertBefore(ins,msg);
+document.body.append(bot,pan,ctl);pinta();
+if(/[?&]app=1/.test(location.search)){abrirControl();dice.textContent='Conecta el robot con el botón de abajo y háblame'}
+})();
+</script>
+<script>
+(async()=>{try{
+  const r=await fetch('index.html',{cache:'no-cache'});if(!r.ok)throw new Error(r.status);
+  const h=(await r.text()).replace(/href="manifest\.webmanifest"/,'href="robi-fisico.webmanifest"'),i=h.lastIndexOf('</body>');if(i<0)throw new Error('index');
+  const m=document.getElementById('modulo').textContent;
+  document.open();document.write(h.slice(0,i)+'<script>'+m+'<\/script>'+h.slice(i));document.close();
+}catch(e){document.getElementById('carga').textContent='No se pudo abrir Robi Escuela. Este archivo debe estar en la misma carpeta que index.html, publicado en la web.'}})();
+</script></body></html>
