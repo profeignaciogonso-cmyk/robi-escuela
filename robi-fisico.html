@@ -16,7 +16,7 @@ async function vaciar(){if(ocupado)return;ocupado=true;
   while(cola.length&&conectado()){const t=cola.shift();
     try{if(rx)await(rx.writeValueWithoutResponse||rx.writeValue).call(rx,enc.encode(t));else await writer.write(enc.encode(t+'\n'))}catch(e){console.warn('robot',e);if(writer)cerrarUsb()}}
   ocupado=false}
-function recibido(t){if(/BTN/.test(t))boton()}
+function recibido(t){const dm=/D:(\d+)/.exec(t);if(dm)verDistancia(+dm[1]);if(/BTN/.test(t))boton()}
 function boton(){try{if(!ctl.hidden){conversar();return}if(S&&S.waiting&&S.total>0)toggleMic();else avisar('Robi está listo. Abre una actividad para conversar.')}catch(e){}}
 
 /* ---------- Bluetooth ---------- */
@@ -41,7 +41,7 @@ async function conectarUsb(){
 async function leerUsb(p){let b='';try{const r=p.readable.getReader();while(true){const{value,done}=await r.read();if(done)break;b+=dec.decode(value,{stream:true});let i;while((i=b.indexOf('\n'))>=0){recibido(b.slice(0,i));b=b.slice(i+1)}}}catch(e){}if(port===p)cerrarUsb()}
 function cerrarUsb(){try{writer&&writer.releaseLock()}catch(e){}writer=null;port=null;cola=[];pinta()}
 
-function listo(){pinta();calma();enviar('E:idle');enviar('A:happy');setTimeout(()=>{if(!hablando)enviar('A:idle')},1800);despierta();if($('stu').hidden&&$('gameStu').hidden&&ctl.hidden)abrirInicio()}
+function listo(){pinta();pan.hidden=true;calma();enviar('E:idle');enviar('A:happy');setTimeout(()=>{if(!hablando)enviar('A:idle')},1800);despierta();if($('stu').hidden&&$('gameStu').hidden&&ctl.hidden&&ini.hidden)abrirInicio();setTimeout(()=>alListo&&alListo(),1900)}
 async function despierta(){try{if(conectado()&&!document.hidden)candado=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',despierta);
 
@@ -88,6 +88,8 @@ const css=document.createElement('style');css.textContent=`#rfB{position:fixed;l
 #rfI .tj{display:flex;gap:14px;align-items:center;text-align:left;width:100%;padding:14px}#rfI .tj .e{font-size:30px;flex:none}#rfI .tj b{display:block;font-size:19px}#rfI .tj small{display:block;font:400 16px/1.35 system-ui,sans-serif;color:#4d4b66}
 #rfI .tj[aria-checked=true]{border-color:#1f7560;background:#e2f3ee;box-shadow:inset 0 0 0 1px #1f7560}#rfI .p{background:#1f7560;border-color:#1f7560;color:#fff;font-size:20px;min-height:58px}#rfI .p:disabled{opacity:.75}#rfI .link{background:none;border:0;text-decoration:underline;font-weight:500}
 #rfI .lista{display:flex;flex-direction:column;gap:10px}#rfI label{display:block;font-weight:600;margin:0}#rfI select,#rfI textarea,#rfI input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;max-width:none;margin-top:6px;font:18px system-ui,sans-serif;padding:12px;border:2px solid #c9d8d4;border-radius:12px;background:#fff;color:#22213a}
+#rfI .pad{display:block;width:100%;aspect-ratio:2;background:#0b0b14;border-radius:16px;touch-action:none;cursor:pointer}#rfI .pad:focus-visible{outline:3px solid #3b6fd6;outline-offset:3px}
+#rfI .fila{display:flex;gap:8px}#rfI .fila button{flex:1;padding:10px 4px;font-size:16px}#rfI input[type=range]{padding:0;border:0;background:none;height:40px;accent-color:#1f7560}#rfI .nota{margin:0;font-size:16px;color:#4d4b66}#rfI .nota:empty,#rfI .dice:empty{display:none}#rfI .dice{margin:0;padding:12px;border-radius:12px;background:#e2f3ee;font-size:19px;font-weight:600}
 #rfI .ck{display:flex;gap:12px;align-items:center;font-weight:500;min-height:44px}#rfI .ck input{width:26px;height:26px;flex:none;margin:0;accent-color:#1f7560}#rfI .er{margin:0;color:#a32d1c;font-weight:600}#rfI .er:empty{display:none}
 #rfI button:focus-visible,#rfI input:focus-visible,#rfI select:focus-visible,#rfI textarea:focus-visible{outline:3px solid #3b6fd6;outline-offset:2px}
 #rfM{min-height:1.2em;margin:8px 0 0;color:#a33a28}@media print{#rfB,#rfP{display:none}}`;document.head.append(css);
@@ -170,10 +172,62 @@ function pantalla(titulo,leer,atras,...h){stopTalk();caja.textContent='';
 const tarjeta=(e,t,d,f)=>{const b=cr('button',{type:'button',className:'tj',onclick:f},cr('span',{className:'e',textContent:e}),cr('span',{},cr('b',{textContent:t}),d?cr('small',{textContent:d}):''));b.firstChild.setAttribute('aria-hidden','true');return b};
 const cursos=f=>{const c=cr('select');fillLevels(c,prep.level);c.onchange=()=>{prep.level=c.value;guarda();f&&f()};return cr('label',{},'Mi curso',c)};
 function abrirInicio(){pan.hidden=true;ctl.hidden=true;ini.hidden=false;paso1()}
-function paso1(){sel=null;pantalla('Hola, soy Robi. ¿Qué quieres hacer?','Hola, soy Robi. ¿Qué quieres hacer? Puedes practicar tu prueba, elegir un tema, abrir la actividad de tu profesor, o conversar conmigo.',null,
+function paso1(){sel=null;pantalla('Hola, soy Robi. ¿Qué quieres hacer?','Hola, soy Robi. ¿Qué quieres hacer? Puedes practicar tu prueba, elegir un tema, mover mis ojos y mi cabeza, abrir la actividad de tu profesor, o conversar conmigo.',null,
   tarjeta('📝','Practicar mi prueba','Cuéntame qué entra o saca una foto.',pasoTexto),tarjeta('📚','Elegir un tema','Temas listos por curso y asignatura.',pasoTema),
-  tarjeta('🔗','Actividad de mi profesor','Con el enlace que te dieron.',pasoEnlace),tarjeta('🗣️','Conversar con Robi','Hacerle preguntas y mover el robot.',()=>abrirControl()),
+  tarjeta('🎮','Mover a Robi','Controlar ojos y cabeza, y presentar el prototipo.',pasoMover),
+  tarjeta('🔗','Actividad de mi profesor','Con el enlace que te dieron.',pasoEnlace),tarjeta('🗣️','Conversar con Robi','Hacerle preguntas de cualquier tema.',()=>abrirControl()),
   cr('button',{type:'button',className:'link',textContent:'Ir a Robi Escuela',onclick:()=>{ini.hidden=true}}))}
+/* ---------- mover ojos y cabeza, y presentar el prototipo ---------- */
+let show_=0,verDistancia=()=>{},alListo=null;
+const esperar=ms=>new Promise(z=>setTimeout(z,ms));
+function pasoMover(){
+  let mx=0,my=0,tam=1,sigue=true,vivo=false,cab=0,guiar=null;
+  const NS='http://www.w3.org/2000/svg',n=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+  const svg=n('svg',{viewBox:'0 0 128 64',class:'pad',role:'application','aria-label':'Mirada de Robi. Arrastra el dedo o usa las flechas del teclado.'});svg.tabIndex=0;
+  const g=n('g',{}),ojos=[34,94].map(cx=>{const o=n('rect',{fill:'#fff'}),q=n('circle',{fill:'#0b0b14'}),b=n('circle',{fill:'#fff'});g.append(o,q,b);return{cx,o,q,b}});
+  g.append(n('path',{d:'M52 50 Q64 60 76 50',fill:'none',stroke:'#fff','stroke-width':3,'stroke-linecap':'round'}));svg.append(g);
+  const pintaOjos=(cerrar)=>{g.setAttribute('transform',`translate(${mx*.5} 0)`);ojos.forEach(({cx,o,q,b},i)=>{const w=Math.min(40,26*tam),h=cerrar&&(cerrar===1||i===1)?4:Math.min(42,30*tam),R=Math.min(w,h)*.27;
+    for(const[k,v]of Object.entries({x:cx-w/2,y:23-h/2,width:w,height:h,rx:Math.min(15,Math.min(w,h)/2)}))o.setAttribute(k,v);
+    const px=cx+mx/10*(w/2-R-2),py=23+my/10*(h/2-R-2);q.setAttribute('cx',px);q.setAttribute('cy',py);q.setAttribute('r',h>5?R:0);b.setAttribute('cx',px-R/3);b.setAttribute('cy',py-R/3);b.setAttribute('r',h>5?R/4:0)})};
+  const mirar=(x,y)=>{mx=Math.max(-10,Math.min(10,Math.round(x)));my=Math.max(-10,Math.min(10,Math.round(y)));enviar(`M:${mx},${my}`);if(sigue)girarA(mx*3.5);pintaOjos()};
+  const girarA=v=>{cab=Math.round(Math.max(-40,Math.min(40,v)));ca.value=cab;enviar('C:'+cab)};
+  const tocar=e=>{const q=svg.getBoundingClientRect();mirar(((e.clientX-q.left)/q.width-.5)*24,((e.clientY-q.top)/q.height-.4)*26)};
+  svg.addEventListener('pointerdown',e=>{corta();guiar=e.pointerId;svg.setPointerCapture(guiar);tocar(e)});svg.addEventListener('pointermove',e=>{if(guiar===e.pointerId)tocar(e)});
+  ['pointerup','pointercancel'].forEach(x=>svg.addEventListener(x,()=>{guiar=null}));
+  svg.addEventListener('keydown',e=>{const d={ArrowLeft:[-3,0],ArrowRight:[3,0],ArrowUp:[0,-3],ArrowDown:[0,3]}[e.key];if(d){e.preventDefault();corta();mirar(mx+d[0],my+d[1])}});
+  const ca=cr('input',{type:'range',min:-40,max:40,step:2,value:0,oninput:()=>{corta();cab=+ca.value;enviar('C:'+cab)}}),
+   ta=cr('input',{type:'range',min:50,max:140,step:5,value:100,oninput:()=>{corta();tam=ta.value/100;au.firstChild.checked=false;enviar('T:'+ta.value);pintaOjos()}});
+  const chk=(t,v,f)=>{const c=cr('input',{type:'checkbox',checked:v,onchange:()=>f(c.checked)});return cr('label',{className:'ck'},c,cr('span',{textContent:t}))};
+  const dist=cr('p',{className:'nota'}),est=cr('p',{className:'nota'}),dice2=cr('p',{className:'dice'});dice2.setAttribute('aria-live','polite');
+  const au=chk('Los ojos crecen cuando alguien se acerca (sensor)',true,v=>{enviar(v?'T:0':'T:'+ta.value)});
+  verDistancia=d=>{dist.textContent=d?'Persona a '+d+' cm':'No veo a nadie cerca'};
+  const cerrarOjo=(k,ms)=>{enviar('P:'+k);pintaOjos(k);setTimeout(()=>pintaOjos(),ms)};
+  const b=(t,f)=>cr('button',{type:'button',textContent:t,onclick:()=>{corta();f()}});
+  const cara=(m,ms=3500)=>{const v=++vuelta;enviar('E:idle');enviar('A:'+m);setTimeout(()=>{if(v===vuelta)enviar('A:idle')},ms)};
+  const pres=cr('button',{type:'button',className:'p',textContent:'▶ Presentar a Robi',onclick:()=>{if(show_)corta();else presentar()}});
+  function corta(){if(!show_)return;show_=0;stopTalk();dice2.textContent='';pres.textContent='▶ Presentar a Robi';['B:0','E:idle','A:idle'].forEach(enviar);enviar(au.firstChild.checked?'T:0':'T:'+ta.value);tam=ta.value/100;pintaOjos()}
+  async function presentar(){
+    const id=show_=Date.now(),va=()=>show_===id,di=async t=>{if(!va())return;dice2.textContent=t;await say(t)},ha=async(ms,...c)=>{if(!va())return;c.forEach(x=>typeof x==='function'?x():enviar(x));await esperar(ms)};
+    const ve=(x,y,c)=>()=>{mx=x;my=y;enviar(`M:${x},${y}`);ca.value=c;enviar('C:'+c);pintaOjos()},ta2=k=>()=>{tam=k/100;enviar('T:'+k);pintaOjos()};
+    MUTE=false;LANG='es';RATE=1;pres.textContent='■ Detener presentación';
+    await ha(500,'A:happy',ve(0,0,0));await di('Hola, soy Robi. Ayudo a estudiantes a practicar sus evaluaciones conversando.');
+    await ha(300,'A:idle');const p1=di('Puedo mover mis ojos y mi cabeza.');await ha(1300,ve(-10,0,-34));await ha(1500,ve(10,0,34));await ha(700,ve(0,-10,0));await ha(700,ve(0,10,0));await ha(500,ve(0,0,0));await p1;
+    const p2=di('Mis ojos pueden crecer, o hacerse chiquititos.');await ha(1500,ta2(140));await ha(1500,ta2(50));await ha(600,ta2(100));await p2;
+    if(va())cerrarOjo(2,450);await esperar(700);
+    await ha(300,'A:think');await di('Cuando pienso, pongo esta cara.');
+    await ha(1600,'A:idle','E:listen');await di('Y cuando escucho, espero con calma. Cada estudiante tiene su tiempo.');
+    await di('Si alguien se pone nervioso, respiramos juntos.');await ha(2600,'B:1',()=>{tam=1.4;pintaOjos()});await ha(2600,'B:2',()=>{tam=.6;pintaOjos()});await ha(300,'B:0',ta2(100));
+    await ha(300,'A:happy',ve(0,0,0));await di('¿Practicamos juntos?');await ha(1200);if(va())corta()}
+  const salir=()=>{corta();verDistancia=()=>{};alListo=null;enviar('V:1');enviar('T:0');enviar('M:0,0');enviar('C:0');paso1()};
+  pantalla('Mover a Robi','Arrastra el dedo sobre los ojos para que Robi mire hacia donde quieras. También puedes mover la cabeza, cambiar el tamaño de los ojos o tocar presentar a Robi.',salir,
+   est,pres,dice2,cr('b',{textContent:'Arrastra el dedo: los ojos te siguen'}),svg,
+   cr('div',{className:'fila'},b('Al frente',()=>{mirar(0,0);girarA(0)}),b('Pestañear',()=>cerrarOjo(1,180)),b('Guiño',()=>cerrarOjo(2,450))),
+   cr('label',{},'Cabeza',ca),cr('label',{},'Tamaño de los ojos',ta),
+   cr('div',{className:'fila'},b('😊 Feliz',()=>cara('happy')),b('😮 Sorpresa',()=>cara('wow')),b('🤔 Pensar',()=>cara('think'))),
+   chk('La cabeza acompaña a los ojos',true,v=>{sigue=v}),au,dist,chk('Se mueve solo cuando nadie lo controla',false,v=>{vivo=v;enviar('V:'+(v?1:0))}));
+  est.textContent=conectado()?'':'El robot no está conectado. Puedes probar los controles aquí y conectarlo con el botón de abajo.';
+  alListo=()=>{est.textContent='';enviar('V:'+(vivo?1:0));enviar(au.firstChild.checked?'T:0':'T:'+ta.value);enviar(`M:${mx},${my}`);enviar('C:'+cab)};
+  enviar('V:0');mirar(0,0)}
 function pasoTexto(){
   const tx=cr('textarea',{rows:4,maxLength:1500,placeholder:'Ej.: prueba de Ciencias, el sistema digestivo y la nutrición',value:prep.texto||''}),fo=cr('input',{type:'file',accept:'image/*'}),er=cr('p',{className:'er'});er.setAttribute('role','alert');
   const di=cr('button',{type:'button',textContent:'🎤 Decirlo hablando',onclick:async()=>{if(di.dataset.on){stopListen();return}if(!SR){er.textContent='Este navegador no reconoce la voz. Escríbelo, por favor.';return}
