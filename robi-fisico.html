@@ -211,9 +211,27 @@ Responde SOLO JSON: {"titulo":"tema en pocas palabras","asignatura":"","pregunta
     if(!j)return'No pude conectarme. Revisa el internet e inténtalo otra vez.';if(!qs.length)return'No entendí bien los temas. Vuelve atrás y cuéntame un poco más.';
     act={id:'robot-'+uid(),title:'Practico: '+String(j.titulo||'mi prueba').slice(0,60),subject:String(j.asignatura||''),goal:String(j.titulo||sel.texto).slice(0,300),questions:qs}}
   else act={...sel.act};
-  act={...act,level:prep.level,mode:'practicar',turns:prep.n,lista:true,visual:act.visual||'auto',goal:act.goal+`\nCONTEXTO: es una práctica oral para prepararse antes de una evaluación, no la evaluación misma. Al comenzar, di cuántas preguntas serán (${prep.n}) y que puede pedir «repite», «más fácil», «una pista» o «un descanso». Reconoce lo que sí logró antes de corregir, no apures, no compares y acepta respuestas breves. Si no sabe, da una pista y después un ejemplo.`};
+  act={...act,level:prep.level,mode:'practicar',turns:prep.n,lista:true,visual:act.visual||'auto',robot:true};
   ini.hidden=true;db.a11y.caps=db.a11y.caps||prep.perfil==='dislexia';save();
   startSession(act,{kid:{code:'Práctica',profile:prep.perfil},src,onEnd:()=>{show('home');abrirInicio()}});return''}
+
+/* ---------- práctica con el robot: mensajes cortos y la pregunta siempre completa ---------- */
+const tutorO=window.tutorPrompt,presentO=window.present;
+window.tutorPrompt=function(task,extra=''){if(!S||!S.act.robot)return tutorO(task,extra);
+  S.pideAyuda=/pidió|cambió de idioma/.test(task);
+  if(/^Inicia:/.test(task))task='Haz la primera pregunta. No saludes, no anuncies ni expliques el tema: eso ya se dijo. "pregunta": true.';
+  return tutorO(task,extra+`
+Es una práctica oral ANTES de una evaluación, no la evaluación misma. REGLAS OBLIGATORIAS:
+- "decir" se escucha en voz alta: máximo 2 frases cortas y, si corresponde, una pregunta. Máximo 40 palabras en total.
+- Si "pregunta" es true, "decir" TERMINA con la pregunta completa, entre ¿ y ?. Nunca la anuncies sin decirla.
+- El apoyo visual no puede mostrar la respuesta de la pregunta pendiente; si la revela, "mostrar": null.
+- Reconoce primero lo que sí logró. No apures, no compares y acepta respuestas breves. Si no sabe, da una pista y después un ejemplo.`)};
+window.present=async function(r){
+  if(S&&S.act.robot&&r&&String(r.decir||'').trim()){
+    if(!S.presentado){S.presentado=true;await robi(`Hola. Vamos a practicar con ${S.total} preguntas. No hay nota. Puedes decirme: repite, más fácil, una pista o un descanso.`,{m:'happy'})}
+    if(!S)return false;
+    if(r.pregunta&&!/\?/.test(r.decir)){const q=(S.act.questions||[])[S.pideAyuda?Math.max(0,S.asked-1):S.asked];if(q&&q.q)r.decir=String(r.decir).replace(/[:,;\s]+$/,'').replace(/([^.!?])$/,'$1.')+' '+(q.q.includes('?')?q.q:'¿'+q.q.replace(/[.¿]/g,'')+'?')}}
+  return presentO(r)};
 
 /* ---------- más tiempo: el silencio corto no corta la respuesta ---------- */
 let parar=null;const oirO=window.listen,pararO=window.stopListen;
