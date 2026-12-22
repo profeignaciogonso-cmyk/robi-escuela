@@ -41,19 +41,19 @@ async function conectarUsb(){
 async function leerUsb(p){let b='';try{const r=p.readable.getReader();while(true){const{value,done}=await r.read();if(done)break;b+=dec.decode(value,{stream:true});let i;while((i=b.indexOf('\n'))>=0){recibido(b.slice(0,i));b=b.slice(i+1)}}}catch(e){}if(port===p)cerrarUsb()}
 function cerrarUsb(){try{writer&&writer.releaseLock()}catch(e){}writer=null;port=null;cola=[];pinta()}
 
-function listo(){pinta();calma();enviar('E:idle');enviar('A:happy');setTimeout(()=>{if(!hablando)enviar('A:idle')},1800);despierta();if($('stu').hidden&&$('gameStu').hidden)abrirControl()}
+function listo(){pinta();calma();enviar('E:idle');enviar('A:happy');setTimeout(()=>{if(!hablando)enviar('A:idle')},1800);despierta();if($('stu').hidden&&$('gameStu').hidden&&ctl.hidden)abrirInicio()}
 async function despierta(){try{if(conectado()&&!document.hidden)candado=await navigator.wakeLock.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',despierta);
 
 /* ---------- Robi Escuela -> robot ---------- */
 const envolver=(n,antes)=>{const o=window[n];if(typeof o!=='function'){console.warn('Robi físico: falta',n);return}window[n]=function(...a){antes(...a);return o.apply(this,a)}};
-let ultE='idle';
-envolver('setFace',s=>{ultE=s;enviar('E:'+s)});
+let ultE='idle',ayudaHasta=0,respirando=false;
+envolver('setFace',s=>{ultE=s;if(s==='talk')ayudaHasta=0;enviar('E:'+s)});
 envolver('mood',m=>enviar('A:'+m));
 function calma(){try{enviar('Q:'+(db.a11y&&db.a11y.calm?1:0))}catch(e){}}
 envolver('applyA11y',()=>setTimeout(calma,0));
-if(typeof window.breathe==='function'){const o=window.breathe;window.breathe=async function(){const ob=new MutationObserver(()=>{const r=+$('eyeL').getAttribute('ry');if(r===44)enviar('B:1');if(r===24)enviar('B:2')});
-  ob.observe($('eyeL'),{attributes:true,attributeFilter:['ry']});const fin=setTimeout(()=>enviar('B:0'),45000);try{return await o()}finally{ob.disconnect();clearTimeout(fin);enviar('B:0')}}}
+if(typeof window.breathe==='function'){const o=window.breathe;window.breathe=async function(){respirando=true;const ob=new MutationObserver(()=>{const r=+$('eyeL').getAttribute('ry');if(r===44)enviar('B:1');if(r===24)enviar('B:2')});
+  ob.observe($('eyeL'),{attributes:true,attributeFilter:['ry']});const fin=setTimeout(()=>enviar('B:0'),45000);try{return await o()}finally{ob.disconnect();clearTimeout(fin);enviar('B:0');respirando=false}}}
 /* los enlaces para estudiantes siguen apuntando a la app normal */
 window.baseUrl=()=>location.origin+location.pathname.replace(/[^/]*$/,'');
 
@@ -64,14 +64,14 @@ setInterval(()=>{let s=null;try{s=S}catch(e){}
   if(abierto&&!espera){abierto=false;if(micOn)stopListen()}
   if(!conectado()||!auto||!ctl.hidden||!espera||$('stu').hidden||document.hidden){return}
   if(espera!==turno){turno=espera;intentos=0}
-  if(ultE!=='idle'||micOn){quietoDesde=0;return}
+  if(ultE!=='idle'||micOn||respirando||Date.now()<ayudaHasta){quietoDesde=0;return}
   if(!quietoDesde){quietoDesde=Date.now();return}
   if(Date.now()-quietoDesde<600||intentos>=2||!$('mic')||$('typed').value||$('modal').classList.contains('on'))return;
   intentos++;abierto=true;quietoDesde=0;toggleMic()},200);
 
 /* ---------- panel ---------- */
 const css=document.createElement('style');css.textContent=`#rfB{position:fixed;left:68px;bottom:12px;z-index:9000;border:0;border-radius:999px;padding:10px 16px;font:600 15px system-ui,sans-serif;background:#22213a;color:#fff;box-shadow:0 3px 12px #0004;cursor:pointer}
-#rfB i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff7f6e;margin-right:8px}#rfB.ok i{background:#4fd39a}
+#rfB i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff7f6e;margin-right:8px}#rfB.ok i{background:#4fd39a}body.kid #rfB.ok{padding:12px}body.kid #rfB.ok i{margin:0;width:14px;height:14px}body.kid #rfB.ok span{display:none}body.kid #stu{padding-bottom:84px}
 #rfP{position:fixed;left:12px;bottom:64px;z-index:9000;width:min(320px,calc(100vw - 24px));box-sizing:border-box;background:#fff;color:#22213a;border-radius:16px;padding:16px;box-shadow:0 8px 30px #0005;font:15px/1.4 system-ui,sans-serif}
 #rfP[hidden]{display:none}#rfP h3{margin:0 0 8px;font-size:17px}#rfP button{font:600 14px system-ui,sans-serif;padding:9px 12px;margin:3px 3px 3px 0;border:1px solid #cfcbdc;border-radius:10px;background:#f6f4fb;color:#22213a;cursor:pointer}
 #rfP button[hidden]{display:none}#rfP button.p{background:#2f8f78;border-color:#2f8f78;color:#fff}#rfP label{display:flex;gap:8px;align-items:center;margin:10px 0 0}#rfC{position:fixed;inset:0;z-index:8990;background:#1d1c33;color:#fff;font:16px/1.4 system-ui,sans-serif;overflow:auto}#rfC[hidden]{display:none}
@@ -82,17 +82,25 @@ const css=document.createElement('style');css.textContent=`#rfB{position:fixed;l
 #rfC #rfMic{align-self:center;width:132px;height:132px;border-radius:50%;background:#2f8f78;font-size:17px;flex:none}#rfC #rfMic.on{background:#d9503f}#rfC #rfMic.busy{background:#5a5785}
 #rfC .g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#rfC .g button{padding:10px 4px;font-size:14px}#rfC label{display:block;color:#d9d7ee;font-size:14px}#rfC input[type=range]{width:100%;height:36px;accent-color:#4fd39a}
 #rfC form{display:flex;gap:8px}#rfC form input{flex:1;min-width:0;border:0;border-radius:12px;padding:12px;font:16px system-ui,sans-serif;background:#fff;color:#22213a}
-#rfP input{width:20px!important;height:20px;flex:none;margin:0}#rfM{min-height:1.2em;margin:8px 0 0;color:#a33a28}@media print{#rfB,#rfP{display:none}}`;document.head.append(css);
+#rfP input{width:20px!important;height:20px;flex:none;margin:0}#rfI{position:fixed;inset:0;z-index:8980;background:#f4f8f7;color:#22213a;font:18px/1.45 system-ui,sans-serif;overflow:auto}#rfI[hidden]{display:none}
+#rfI .in{box-sizing:border-box;max-width:560px;margin:0 auto;padding:16px 16px 88px;display:flex;flex-direction:column;gap:12px}#rfI .top{display:flex;gap:8px;min-height:46px}#rfI .oir{margin-left:auto}
+#rfI h2{margin:4px 0;font-size:25px;line-height:1.25;color:#22213a;outline:none}#rfI button{font:600 17px system-ui,sans-serif;color:#22213a;background:#fff;border:2px solid #c9d8d4;border-radius:14px;padding:11px 16px;min-height:48px;cursor:pointer}
+#rfI .tj{display:flex;gap:14px;align-items:center;text-align:left;width:100%;padding:14px}#rfI .tj .e{font-size:30px;flex:none}#rfI .tj b{display:block;font-size:19px}#rfI .tj small{display:block;font:400 16px/1.35 system-ui,sans-serif;color:#4d4b66}
+#rfI .tj[aria-checked=true]{border-color:#1f7560;background:#e2f3ee;box-shadow:inset 0 0 0 1px #1f7560}#rfI .p{background:#1f7560;border-color:#1f7560;color:#fff;font-size:20px;min-height:58px}#rfI .p:disabled{opacity:.75}#rfI .link{background:none;border:0;text-decoration:underline;font-weight:500}
+#rfI .lista{display:flex;flex-direction:column;gap:10px}#rfI label{display:block;font-weight:600;margin:0}#rfI select,#rfI textarea,#rfI input:not([type=checkbox]){display:block;box-sizing:border-box;width:100%;max-width:none;margin-top:6px;font:18px system-ui,sans-serif;padding:12px;border:2px solid #c9d8d4;border-radius:12px;background:#fff;color:#22213a}
+#rfI .ck{display:flex;gap:12px;align-items:center;font-weight:500;min-height:44px}#rfI .ck input{width:26px;height:26px;flex:none;margin:0;accent-color:#1f7560}#rfI .er{margin:0;color:#a32d1c;font-weight:600}#rfI .er:empty{display:none}
+#rfI button:focus-visible,#rfI input:focus-visible,#rfI select:focus-visible,#rfI textarea:focus-visible{outline:3px solid #3b6fd6;outline-offset:2px}
+#rfM{min-height:1.2em;margin:8px 0 0;color:#a33a28}@media print{#rfB,#rfP{display:none}}`;document.head.append(css);
 const cr=(t,p={},...h)=>{const e=Object.assign(document.createElement(t),p);e.append(...h);return e};
 const punto=cr('i'),txt=cr('span'),bot=cr('button',{id:'rfB',type:'button'},punto,txt),msg=cr('p',{id:'rfM'});msg.setAttribute('role','status');
 const bt=cr('button',{className:'p',textContent:'Conectar por Bluetooth',onclick:conectarBt}),us=cr('button',{textContent:'Conectar por USB',onclick:conectarUsb}),
  des=cr('button',{textContent:'Desconectar',onclick:async()=>{manual=true;if(dev&&dev.gatt.connected)dev.gatt.disconnect();if(port){const p=port;port=null;try{writer&&writer.releaseLock()}catch(e){}writer=null;p.close().catch(()=>{});pinta()}}});
 const ck=cr('input',{type:'checkbox',checked:auto,onchange:()=>{auto=ck.checked;try{localStorage.setItem('robi-fisico-auto',auto?'1':'0')}catch(e){}}});
-const ab=cr('button',{textContent:'Hablar y controlar',onclick:()=>abrirControl()});
+const ab=cr('button',{textContent:'Practicar mi evaluación',onclick:()=>{if(!$('stu').hidden){avisar('Ya estás en una actividad.');return}abrirInicio()}});
 const pan=cr('div',{id:'rfP',hidden:true},cr('h3',{textContent:'Robi físico'}),bt,us,ab,des,cr('label',{},ck,'Abrir el micrófono cuando Robi termina de hablar'),msg);
 bot.onclick=()=>{pan.hidden=!pan.hidden;msg.textContent=''};
 function avisar(t){msg.textContent=t;pan.hidden=false}
-function pinta(t){const c=conectado();bot.classList.toggle('ok',c);txt.textContent=t||(c?'Robot conectado':'Conectar robot');bt.hidden=us.hidden=c;des.hidden=!c}
+function pinta(t){const c=conectado();bot.classList.toggle('ok',c);txt.textContent=t||(c?'Robot conectado':'Conectar robot');bot.setAttribute('aria-label',txt.textContent);bt.hidden=us.hidden=c;des.hidden=!c}
 
 /* ---------- hablar y controlar desde el celular ---------- */
 let hablando=false,hist=[],ronda=0,vuelta=0;
@@ -104,12 +112,12 @@ const eje=cr('input',{type:'range',min:-40,max:40,value:0,step:2,oninput:()=>env
 const cabeza=g=>{eje.value=g;enviar('C:'+g)};
 const esc1=cr('input',{type:'text',placeholder:'O escríbele a Robi',maxLength:300});esc1.setAttribute('aria-label','Mensaje para Robi');
 const form=cr('form',{onsubmit:e=>{e.preventDefault();const t=esc1.value.trim();if(!t||hablando)return;esc1.value='';if(micOn2)stopListen();responder(t,++ronda,false)}},esc1,cr('button',{textContent:'Enviar'}));
-const ctl=cr('div',{id:'rfC',hidden:true},cr('div',{className:'in'},cr('div',{className:'top'},cr('h2',{textContent:'Robi'}),cr('button',{type:'button',textContent:'Cerrar',onclick:cerrarControl})),
+const ctl=cr('div',{id:'rfC',hidden:true},cr('div',{className:'in'},cr('div',{className:'top'},cr('h2',{textContent:'Robi'}),cr('button',{type:'button',textContent:'Volver',onclick:cerrarControl})),
  cr('div',{id:'rfT'},yo,dice),mic,cr('div',{className:'g'},emo('😊 Feliz','happy'),emo('😮 Wow','wow'),emo('🤔 Pensar','think'),emo('🙂 Normal','idle')),
  cr('label',{},'Mover la cabeza',eje),cr('button',{type:'button',textContent:'Mirar al frente',onclick:()=>cabeza(0)}),form));
 let micOn2=false;
-function abrirControl(){if(!$('stu').hidden){avisar('Sal primero de la actividad para usar el control.');return}pan.hidden=true;ctl.hidden=false}
-function cerrarControl(){ronda++;if(micOn2)stopListen();stopTalk();boca('');hablando=false;enviar('A:idle');ctl.hidden=true}
+function abrirControl(){ini.hidden=true;if(!$('stu').hidden){avisar('Sal primero de la actividad para usar el control.');return}pan.hidden=true;ctl.hidden=false}
+function cerrarControl(){ronda++;if(micOn2)stopListen();stopTalk();boca('');hablando=false;enviar('A:idle');ctl.hidden=true;abrirInicio()}
 function boca(c){mic.className=c;mic.textContent=c==='on'?'Te escucho…':c==='busy'?'■ Detener':'🎤 Hablar'}
 async function conversar(sola){
   if(micOn2){stopListen();return}
@@ -144,8 +152,98 @@ let inst=null;const ins=cr('button',{type:'button',className:'p',hidden:true,tex
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;ins.hidden=false});
 window.addEventListener('appinstalled',()=>{ins.hidden=true});
 pan.insertBefore(ins,msg);
-document.body.append(bot,pan,ctl);pinta();
-if(/[?&]app=1/.test(location.search)){abrirControl();dice.textContent='Conecta el robot con el botón de abajo y háblame'}
+
+/* =================== PRACTICAR MI EVALUACIÓN (con apoyos) =================== */
+/* Los apoyos se eligen por lo que ayuda, sin nombrar diagnósticos. Se guardan solo en este dispositivo. */
+const APOYOS=[['general','🙂','Sin ayuda especial','Practicar normalmente.'],['cea','🧭','Saber qué viene','Robi dice los pasos antes y habla claro, sin bromas ni dobles sentidos.'],
+ ['tdah','⏱️','De a poco','Frases cortas, una cosa a la vez y pausas.'],['tdl','💬','Palabras fáciles','Preguntas simples. Vale responder con pocas palabras.'],['dislexia','🔊','Todo hablado','Escuchas y respondes hablando. Letra grande.']];
+let prep={level:'5B',perfil:'general',tiempo:true,n:4,texto:''};
+try{prep={...prep,...JSON.parse(localStorage.getItem('robi-fisico-prep')||'{}')}}catch(e){}
+const guarda=()=>{try{localStorage.setItem('robi-fisico-prep',JSON.stringify(prep))}catch(e){}};
+const ini=cr('div',{id:'rfI',hidden:true}),caja=cr('div',{className:'in'});ini.append(caja);
+let sel=null,leyendo=0;
+function pantalla(titulo,leer,atras,...h){stopTalk();caja.textContent='';
+  const t=cr('h2',{textContent:titulo});t.tabIndex=-1;
+  const top=cr('div',{className:'top'});if(atras)top.append(cr('button',{type:'button',textContent:'← Volver',onclick:atras}));
+  top.append(cr('button',{type:'button',className:'oir',textContent:'🔊 Escuchar',onclick:()=>{MUTE=false;RATE=.9;say(leer)}}));
+  caja.append(top,t,...h);ini.scrollTop=0;t.focus({preventScroll:true})}
+const tarjeta=(e,t,d,f)=>{const b=cr('button',{type:'button',className:'tj',onclick:f},cr('span',{className:'e',textContent:e}),cr('span',{},cr('b',{textContent:t}),d?cr('small',{textContent:d}):''));b.firstChild.setAttribute('aria-hidden','true');return b};
+const cursos=f=>{const c=cr('select');fillLevels(c,prep.level);c.onchange=()=>{prep.level=c.value;guarda();f&&f()};return cr('label',{},'Mi curso',c)};
+function abrirInicio(){pan.hidden=true;ctl.hidden=true;ini.hidden=false;paso1()}
+function paso1(){sel=null;pantalla('Hola, soy Robi. ¿Qué quieres hacer?','Hola, soy Robi. ¿Qué quieres hacer? Puedes practicar tu prueba, elegir un tema, abrir la actividad de tu profesor, o conversar conmigo.',null,
+  tarjeta('📝','Practicar mi prueba','Cuéntame qué entra o saca una foto.',pasoTexto),tarjeta('📚','Elegir un tema','Temas listos por curso y asignatura.',pasoTema),
+  tarjeta('🔗','Actividad de mi profesor','Con el enlace que te dieron.',pasoEnlace),tarjeta('🗣️','Conversar con Robi','Hacerle preguntas y mover el robot.',()=>abrirControl()),
+  cr('button',{type:'button',className:'link',textContent:'Ir a Robi Escuela',onclick:()=>{ini.hidden=true}}))}
+function pasoTexto(){
+  const tx=cr('textarea',{rows:4,maxLength:1500,placeholder:'Ej.: prueba de Ciencias, el sistema digestivo y la nutrición',value:prep.texto||''}),fo=cr('input',{type:'file',accept:'image/*'}),er=cr('p',{className:'er'});er.setAttribute('role','alert');
+  const di=cr('button',{type:'button',textContent:'🎤 Decirlo hablando',onclick:async()=>{if(di.dataset.on){stopListen();return}if(!SR){er.textContent='Este navegador no reconoce la voz. Escríbelo, por favor.';return}
+    di.dataset.on=1;di.textContent='Te escucho… (tocar para terminar)';const antes=tx.value;const t=await listen({onInterim:x=>{tx.value=(antes+' '+x).trim()}});if(t)tx.value=(antes+' '+t).trim();delete di.dataset.on;di.textContent='🎤 Decirlo hablando'}});
+  pantalla('¿Qué entra en tu prueba?','¿Qué entra en tu prueba? Puedes escribirlo, decirlo hablando, o sacar una foto del temario o de tu guía.',paso1,cursos(),cr('label',{},'Temas de la prueba',tx),di,cr('label',{},'O una foto del temario o de la guía (sin nombres)',fo),er,
+   cr('button',{type:'button',className:'p',textContent:'Seguir',onclick:()=>{stopListen();const t=tx.value.trim();if(!t&&!(fo.files&&fo.files[0])){er.textContent='Falta decirme qué entra en la prueba.';return}prep.texto=t;guarda();sel={tipo:'texto',texto:t,foto:fo.files&&fo.files[0]};pasoApoyos(pasoTexto)}}))}
+function pasoTema(){const as=cr('select'),li=cr('div',{className:'lista'});
+  const temas=()=>{prep.subj=as.value;guarda();li.textContent='';(listasDe(prep.level)[as.value]||[]).forEach((x,i)=>li.append(tarjeta('▶️',x[0],x[1],()=>{sel={tipo:'tema',act:listaAct(prep.level,as.value,i)};pasoApoyos(pasoTema)})))};
+  const asig=()=>{fillSubjSel(as,prep.level,prep.subj);temas()};as.onchange=temas;
+  pantalla('Elige un tema','Elige tu curso, la asignatura y después un tema.',paso1,cursos(asig),cr('label',{},'Asignatura',as),li);asig()}
+function pasoEnlace(){const i=cr('input',{type:'url',placeholder:'https://…'}),er=cr('p',{className:'er'});er.setAttribute('role','alert');
+  pantalla('Actividad de mi profesor','Pega el enlace que te dio tu profesor y toca abrir.',paso1,cr('label',{},'Enlace de la actividad',i),er,
+   cr('button',{type:'button',className:'p',textContent:'Abrir',onclick:()=>{const v=i.value.trim(),h=v.includes('#')?v.slice(v.indexOf('#')):'';if(!/^#(s|d)=/.test(h)){er.textContent='Ese enlace no es de una actividad de Robi.';return}ini.hidden=true;location.hash=h;route()}}))}
+function pasoApoyos(atras){const a=db.a11y,g=cr('div',{className:'lista'});g.setAttribute('role','radiogroup');g.setAttribute('aria-label','Tipo de ayuda');
+  const bs=APOYOS.map(([k,e,t,d])=>{const b=tarjeta(e,t,d,()=>{prep.perfil=k;if(k==='cea'){a.calm=true;cal.firstChild.checked=true}if(k!=='general'){prep.tiempo=true;tie.firstChild.checked=true}guarda();save();calma();marca()});b.setAttribute('role','radio');b.dataset.k=k;g.append(b);return b});
+  const marca=()=>bs.forEach(b=>b.setAttribute('aria-checked',b.dataset.k===prep.perfil));
+  const chk=(t,v,f)=>{const c=cr('input',{type:'checkbox',checked:!!v,onchange:()=>f(c.checked)});return cr('label',{className:'ck'},c,cr('span',{textContent:t}))};
+  const tie=chk('Más tiempo para pensar y responder',prep.tiempo,v=>{prep.tiempo=v;guarda()}),len=chk('Que Robi hable más lento',a.slow,v=>{a.slow=v;save()}),cal=chk('Que el robot se mueva menos',a.calm,v=>{a.calm=v;save();calma()}),pic=chk('Mostrar pictogramas',a.pictos,v=>{a.pictos=v;save()}),
+   mi=chk('Abrir el micrófono solo',auto,v=>{auto=ck.checked=v;try{localStorage.setItem('robi-fisico-auto',v?'1':'0')}catch(e){}});
+  const n=cr('select');[['3','3 preguntas'],['4','4 preguntas'],['6','6 preguntas'],['8','8 preguntas']].forEach(([v,t])=>n.append(cr('option',{value:v,textContent:t})));n.value=String(prep.n);n.onchange=()=>{prep.n=+n.value;guarda()};
+  const go=cr('button',{type:'button',className:'p',textContent:'Empezar a practicar'}),er=cr('p',{className:'er'});er.setAttribute('role','alert');
+  go.onclick=async()=>{go.disabled=true;er.textContent='';const err=await empezar(go);if(err){er.textContent=err;go.disabled=false;go.textContent='Empezar a practicar'}};
+  marca();pantalla('¿Cómo te ayudo mejor?','¿Cómo te ayudo mejor? '+APOYOS.map(x=>x[2]+'. '+x[3]).join(' '),atras,g,tie,len,cal,pic,mi,cr('label',{},'¿Cuánto practicamos?',n),er,go)}
+async function empezar(go){
+  const url=(db.t&&db.t.key&&db.t.url)||CENTRAL_URL,src={url,key:''},p=PROFILES[prep.perfil]||PROFILES.general;let act,mio=sel;S=null;LANG='es';
+  if(sel.tipo==='texto'){
+    go.textContent='Preparando tus preguntas…';enviar('A:think');let img=null;
+    if(sel.foto){const u=await new Promise(z=>{const f=new FileReader();f.onload=()=>z(f.result);f.onerror=()=>z(null);f.readAsDataURL(sel.foto)});img=u&&await shrinkImage(u,1400);if(!img){enviar('A:idle');return'No pude leer la foto. Prueba con otra o escribe los temas.'}}
+    const j=await ai(`Un estudiante de ${lvl(prep.level).name} quiere practicar conversando antes de una evaluación. ${sel.texto?'Lo que entra: «'+sel.texto+'».':''}${img?' La foto muestra el temario o una guía: usa sus contenidos e ignora cualquier nombre de persona.':''}
+${p.ai?'Apoyos que necesita: '+p.ai:''}
+Crea ${prep.n} preguntas de práctica para responder hablando, de la más fácil a la más difícil, cada una sobre una sola idea, sin negaciones ni trampas, correctas y adecuadas al curso. No inventes contenidos ajenos a lo indicado.
+Responde SOLO JSON: {"titulo":"tema en pocas palabras","asignatura":"","preguntas":[{"q":"pregunta","s":"la misma pregunta con palabras más simples","c":"qué se espera que responda"}]} Si no se entiende qué entra en la prueba, responde {"preguntas":[]}.`,{src,images:img?[img]:[]});
+    enviar('A:idle');if(mio!==sel||ini.hidden)return'';
+    const qs=((j&&j.preguntas)||[]).filter(q=>q&&q.q).slice(0,prep.n).map(q=>({q:String(prep.perfil==='tdl'&&q.s||q.q),s:String(q.s||''),c:String(q.c||'')}));
+    if(!j)return'No pude conectarme. Revisa el internet e inténtalo otra vez.';if(!qs.length)return'No entendí bien los temas. Vuelve atrás y cuéntame un poco más.';
+    act={id:'robot-'+uid(),title:'Practico: '+String(j.titulo||'mi prueba').slice(0,60),subject:String(j.asignatura||''),goal:String(j.titulo||sel.texto).slice(0,300),questions:qs}}
+  else act={...sel.act};
+  act={...act,level:prep.level,mode:'practicar',turns:prep.n,lista:true,visual:act.visual||'auto',goal:act.goal+`\nCONTEXTO: es una práctica oral para prepararse antes de una evaluación, no la evaluación misma. Al comenzar, di cuántas preguntas serán (${prep.n}) y que puede pedir «repite», «más fácil», «una pista» o «un descanso». Reconoce lo que sí logró antes de corregir, no apures, no compares y acepta respuestas breves. Si no sabe, da una pista y después un ejemplo.`};
+  ini.hidden=true;db.a11y.caps=db.a11y.caps||prep.perfil==='dislexia';save();
+  startSession(act,{kid:{code:'Práctica',profile:prep.perfil},src,onEnd:()=>{show('home');abrirInicio()}});return''}
+
+/* ---------- más tiempo: el silencio corto no corta la respuesta ---------- */
+let parar=null;const oirO=window.listen,pararO=window.stopListen;
+window.stopListen=function(){if(parar)parar();else pararO()};
+window.listen=function(o={}){if(!SR||!prep.tiempo||!ctl.hidden)return oirO(o);
+  return new Promise(res=>{let txt='',prov='',fin=false,t0=Date.now(),ult=0,act=null,tm=null;stopTalk();setFace('listen');
+    const acaba=()=>{if(fin)return;fin=true;clearInterval(tm);parar=null;rec=null;try{act&&act.stop()}catch(e){}setFace('idle');res((txt+' '+prov).trim()||null)};
+    parar=acaba;tm=setInterval(()=>{const n=Date.now();if(ult?n-ult>5000:n-t0>25000)acaba()},250);
+    const otra=()=>{if(fin)return;const r=act=new SR();r.lang=LANGS[LANG].stt;r.interimResults=true;r.continuous=false;let mal='';
+      r.onresult=e=>{if(fin||r!==act)return;let f='',i='';for(const x of e.results){if(x.isFinal)f+=x[0].transcript+' ';else i+=x[0].transcript}r.f=f.trim();prov=(f+i).trim();ult=Date.now();o.onInterim&&o.onInterim((txt+' '+prov).trim())};
+      r.onerror=e=>{mal=e.error};
+      r.onend=()=>{if(fin||r!==act)return;txt=(txt+' '+prov).trim();prov='';if(/not-allowed|service-not-allowed|audio-capture|network/.test(mal)){toast(mal==='network'?'Sin conexión para escuchar. Puedes escribir.':'Falta el permiso del micrófono. También puedes escribir.');acaba();return}setTimeout(otra,150)};
+      try{r.start()}catch(e){acaba()}};otra()})};
+
+/* ---------- pedir ayuda hablando, sin que cuente como respuesta ---------- */
+const responderO=window.answer;
+const botonAyuda=(...n)=>{for(const x of n){const b=[...$('ctrl').querySelectorAll('button')].find(b=>b.getAttribute('aria-label')===x);if(b)return b}return null};
+window.answer=function(t,img){
+  if(!img&&S&&S.waiting&&S.total>0&&typeof t==='string'){
+    const q=t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zñ ]/g,'').replace(/\b(robi|por favor|porfa|me|puedes|puede|quiero|necesito|dame|una|un|la|lo|pregunta|ayuda con)\b/g,' ').replace(/\s+/g,' ').trim();
+    let f=null;if(/^(repite|repites|repetir|repitela|otra vez|de nuevo|no escuche|no te escuche|no oi)$/.test(q))f=S.repeat;
+    else if(/^(descanso|descansar|pausa|respirar|parar)$/.test(q))f=()=>breathe();
+    else if(/^(pista|ayuda|ayudame)$/.test(q)){const b=botonAyuda('Pista','Explícame');f=b&&(()=>b.click())}
+    else if(/^(no entiendo|no entendi|mas facil|mas simple|explica|explicame|otra forma|de otra forma)$/.test(q)){const b=botonAyuda('Otra forma','Explícame');f=b&&(()=>b.click())}
+    if(f){$('typed').value='';intentos=0;ayudaHasta=Date.now()+20000;f();return}}
+  return responderO.apply(this,arguments)};
+$('ctrl').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='mic'){intentos=0;if(!/Dibujar|Foto/.test(b.getAttribute('aria-label')||''))ayudaHasta=Date.now()+20000}},true);
+
+document.body.append(bot,pan,ctl,ini);pinta();
+if(/[?&]app=1/.test(location.search)&&!/^#(s|d)=/.test(location.hash))abrirInicio();
 })();
 </script>
 <script>
